@@ -1,0 +1,41 @@
+"use client";
+import {useCallback,useEffect,useRef,useState,Dispatch,SetStateAction} from "react";
+import {sb} from "./supabase";
+const same=(a:any,b:any)=>JSON.stringify(a)===JSON.stringify(b);
+const SEED=process.env.NEXT_PUBLIC_SEED_DEMO==="1";
+/** Same shape as useState for a list. Saves to the Supabase table, or to browser storage when Supabase is not configured. */
+export function useCloud<T extends {id:string}>(table:string,seed:T[]=[]):[T[],Dispatch<SetStateAction<T[]>>]{
+ const[rows,setRows]=useState<T[]>(!sb||SEED?seed:[]);const ref=useRef<T[]>(rows),[ok,setOk]=useState(false);
+ const load=useCallback(async()=>{
+  if(!sb){try{const x=localStorage.getItem("ng4_"+table);if(x){ref.current=JSON.parse(x);setRows(ref.current)}}catch{}setOk(true);return}
+  const{data,error}=await sb.from(table).select("id,data").order("created_at");
+  if(error||!data){console.error(table,error?.message);return}
+  if(!data.length&&SEED&&seed.length){await sb.from(table).upsert(seed.map(s=>({id:s.id,data:s})));ref.current=seed}
+  else ref.current=data.map((d:any)=>({...d.data,id:d.id}));
+  setRows(ref.current);setOk(true)},[table]);
+ useEffect(()=>{load();if(!sb)return;const ch=sb.channel("rt-"+table).on("postgres_changes",{event:"*",schema:"public",table},()=>load()).subscribe();return()=>{sb!.removeChannel(ch)}},[load,table]);
+ useEffect(()=>{if(!sb&&ok)localStorage.setItem("ng4_"+table,JSON.stringify(rows))},[rows,ok,table]);
+ const set:Dispatch<SetStateAction<T[]>>=useCallback(v=>{
+  const prev=ref.current,next:T[]=typeof v==="function"?(v as any)(prev):v;ref.current=next;setRows(next);
+  if(!sb)return;const pm=new Map(prev.map(r=>[r.id,r]));
+  const up=next.filter(r=>!same(pm.get(r.id),r)).map(r=>({id:r.id,data:r}));
+  const del=prev.filter(r=>!next.some(n=>n.id===r.id)).map(r=>r.id);
+  if(up.length)sb.from(table).upsert(up).then(({error}:any)=>error&&console.error(table,error.message));
+  if(del.length)sb.from(table).delete().in("id",del).then(({error}:any)=>error&&console.error(table,error.message))},[table]);
+ return[rows,set];
+}
+/** One-off document (business details, costing recipe) in the `settings` table. Shared live between screens and owners. */
+export function useCloudDoc<T>(key:string,def:T):[T,(v:T)=>void]{
+ const[v,setV]=useState<T>(def),tm=useRef<any>(null);
+ useEffect(()=>{
+  const merge=(x:any)=>setV({...(def as any),...x});
+  const pull=async()=>{if(tm.current)return;if(!sb){try{const x=localStorage.getItem("ng3_doc_"+key);if(x)merge(JSON.parse(x))}catch{}return}
+   const{data}=await sb.from("settings").select("data").eq("id",key).maybeSingle();if(data)merge((data as any).data)};
+  pull();const ev=(e:any)=>{if(e.detail.key===key)setV(e.detail.val)};window.addEventListener("ngdoc",ev);
+  const ch=sb?sb.channel("doc-"+key).on("postgres_changes",{event:"*",schema:"public",table:"settings",filter:"id=eq."+key},pull).subscribe():null;
+  return()=>{window.removeEventListener("ngdoc",ev);if(ch)sb!.removeChannel(ch)}},[key]);
+ const set=useCallback((n:T)=>{setV(n);window.dispatchEvent(new CustomEvent("ngdoc",{detail:{key,val:n}}));
+  if(!sb){localStorage.setItem("ng3_doc_"+key,JSON.stringify(n));return}
+  clearTimeout(tm.current);tm.current=setTimeout(()=>{tm.current=null;sb!.from("settings").upsert({id:key,data:n}).then(({error}:any)=>error&&console.error(key,error.message))},600)},[key]);
+ return[v,set];
+}

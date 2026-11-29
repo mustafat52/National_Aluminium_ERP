@@ -1,0 +1,234 @@
+"use client";
+import {useEffect,useState,Dispatch,SetStateAction} from "react";
+import {useCloud,useCloudDoc} from "./lib/useCloud";
+import Costing,{run,D as RD} from "./Costing";
+import BarCutting from "./BarCutting";
+import Production from "./Production";
+import SiteVisit from "./SiteVisit";
+import {Customers,Expenses,Reports,Settings,ActivityLog,Alerts,useDiffLog,DEF} from "./Accounts";
+type Unit="sqft"|"rft"|"pc";
+type P={id:string;name:string;cat:string;series:string;glass:string;finish:string;unit:Unit;rate:number;minArea:number;desc:string;recipe?:string};
+type L={pid:string;name:string;spec:string;unit:Unit;minArea:number;rate:number;ov:boolean;w:number;h:number;qty:number;add:string[];custom?:boolean;uom?:string};
+type Q={id:string;no:string;date:string;name:string;phone:string;email:string;addr:string;site:string;dim:"in"|"mm";lines:L[];disc:number;valid:number;status:string;ver:number;subject?:string;terms?:string[];note?:string;gst?:boolean;gstRate?:number;gstType?:string};
+type En={id:string;name:string;phone:string;src:string;req:string;status:string;date:string};
+type Pay={amt:number;date:string;mode:string;note:string};
+type Or={id:string;no:string;name:string;total:number;stage:number;pay:Pay[];lines?:L[];ist?:number[];dim?:"in"|"mm";site?:string;phone?:string;addr?:string};
+const SEED:P[]=[{"id": "p-01", "name": "Glass sheet cutting", "cat": "Glass", "series": "", "glass": "-", "finish": "-", "unit": "sqft", "rate": 0, "minArea": 0, "desc": "", "recipe": ""},
+{"id": "p-02", "name": "Normal 2 track 2 shutter sliding window", "cat": "Windows", "series": "", "glass": "-", "finish": "-", "unit": "sqft", "rate": 0, "minArea": 0, "desc": "", "recipe": "alu-2t"},
+{"id": "p-03", "name": "Normal 2 track 2 shutter sliding with outside fixed flymesh window", "cat": "Windows", "series": "", "glass": "-", "finish": "-", "unit": "sqft", "rate": 0, "minArea": 0, "desc": "", "recipe": "alu-2t-fm"},
+{"id": "p-04", "name": "Normal 3 track sliding window", "cat": "Windows", "series": "", "glass": "-", "finish": "-", "unit": "sqft", "rate": 0, "minArea": 0, "desc": "", "recipe": "alu-3t"},
+{"id": "p-05", "name": "2 track Domal/Delux series sliding windows", "cat": "Windows", "series": "Domal/Delux", "glass": "-", "finish": "-", "unit": "sqft", "rate": 0, "minArea": 0, "desc": "", "recipe": "dom-2t"},
+{"id": "p-06", "name": "3 track Domal/Delux series sliding windows", "cat": "Windows", "series": "Domal/Delux", "glass": "-", "finish": "-", "unit": "sqft", "rate": 0, "minArea": 0, "desc": "", "recipe": "dom-3t"},
+{"id": "p-07", "name": "2 track Sliding - german 25 series", "cat": "Windows", "series": "German 25", "glass": "-", "finish": "-", "unit": "sqft", "rate": 0, "minArea": 0, "desc": "", "recipe": ""},
+{"id": "p-08", "name": "2 track sliding - german 29 series", "cat": "Windows", "series": "German 29", "glass": "-", "finish": "-", "unit": "sqft", "rate": 0, "minArea": 0, "desc": "", "recipe": ""},
+{"id": "p-09", "name": "3 track Sliding - german 25 series", "cat": "Windows", "series": "German 25", "glass": "-", "finish": "-", "unit": "sqft", "rate": 0, "minArea": 0, "desc": "", "recipe": ""},
+{"id": "p-10", "name": "3 track Sliding - german 29 series", "cat": "Windows", "series": "German 29", "glass": "-", "finish": "-", "unit": "sqft", "rate": 0, "minArea": 0, "desc": "", "recipe": ""},
+{"id": "p-11", "name": "2 track UPVC 60 series sliding windows", "cat": "Windows", "series": "60 Series", "glass": "-", "finish": "-", "unit": "sqft", "rate": 0, "minArea": 0, "desc": "", "recipe": "upvc60-2t"},
+{"id": "p-12", "name": "2.5 track UPVC 80 series sliding windows", "cat": "Windows", "series": "80 Series", "glass": "-", "finish": "-", "unit": "sqft", "rate": 0, "minArea": 0, "desc": "", "recipe": "upvc80-25t"},
+{"id": "p-13", "name": "2.5 track UPVC 90 series sliding windows", "cat": "Windows", "series": "90 Series", "glass": "-", "finish": "-", "unit": "sqft", "rate": 0, "minArea": 0, "desc": "", "recipe": ""},
+{"id": "p-14", "name": "3 track UPVC 110 series sliding windows/french doors", "cat": "Doors", "series": "110 Series", "glass": "-", "finish": "-", "unit": "sqft", "rate": 0, "minArea": 0, "desc": "", "recipe": ""},
+{"id": "p-15", "name": "Casement", "cat": "Windows", "series": "", "glass": "-", "finish": "-", "unit": "sqft", "rate": 0, "minArea": 0, "desc": "", "recipe": ""},
+{"id": "p-16", "name": "60 series UPVC Casement/openable windows", "cat": "Windows", "series": "60 Series", "glass": "-", "finish": "-", "unit": "sqft", "rate": 0, "minArea": 0, "desc": "", "recipe": ""},
+{"id": "p-17", "name": "UPVC openable doors / french openable doors", "cat": "Doors", "series": "", "glass": "-", "finish": "-", "unit": "sqft", "rate": 0, "minArea": 0, "desc": "", "recipe": ""},
+{"id": "p-18", "name": "Aluminium casement 40 series openable windows", "cat": "Windows", "series": "40 Series", "glass": "-", "finish": "-", "unit": "sqft", "rate": 0, "minArea": 0, "desc": "", "recipe": ""},
+{"id": "p-19", "name": "Aluminium casement 50 series openable windows", "cat": "Windows", "series": "50 Series", "glass": "-", "finish": "-", "unit": "sqft", "rate": 0, "minArea": 0, "desc": "", "recipe": ""},
+{"id": "p-20", "name": "Aluminium 2.5x1.5 section partition", "cat": "Partitions", "series": "2.5X1.5 Section", "glass": "-", "finish": "-", "unit": "sqft", "rate": 0, "minArea": 0, "desc": "", "recipe": ""},
+{"id": "p-21", "name": "Aluminium openable door", "cat": "Doors", "series": "", "glass": "-", "finish": "-", "unit": "sqft", "rate": 0, "minArea": 0, "desc": "", "recipe": ""},
+{"id": "p-22", "name": "Aluminium sliding door", "cat": "Doors", "series": "", "glass": "-", "finish": "-", "unit": "sqft", "rate": 0, "minArea": 0, "desc": "", "recipe": ""},
+{"id": "p-23", "name": "Glass partition with slim series profiles", "cat": "Partitions", "series": "Slim", "glass": "-", "finish": "-", "unit": "sqft", "rate": 0, "minArea": 0, "desc": "", "recipe": ""},
+{"id": "p-24", "name": "Glass doors frameless", "cat": "Doors", "series": "", "glass": "-", "finish": "-", "unit": "sqft", "rate": 0, "minArea": 0, "desc": "", "recipe": ""},
+{"id": "p-25", "name": "Glass doors with aluminium outer frame profile", "cat": "Doors", "series": "", "glass": "-", "finish": "-", "unit": "sqft", "rate": 0, "minArea": 0, "desc": "", "recipe": ""},
+{"id": "p-26", "name": "Kitchen profile shutter", "cat": "Interiors", "series": "", "glass": "-", "finish": "-", "unit": "sqft", "rate": 0, "minArea": 0, "desc": "", "recipe": ""},
+{"id": "p-27", "name": "Stallion/slim series wardrobe sliding doors", "cat": "Interiors", "series": "Stallion", "glass": "-", "finish": "-", "unit": "sqft", "rate": 0, "minArea": 0, "desc": "", "recipe": ""}];
+const ENQ:En[]=[
+{id:"e1",name:"Rakesh Reddy",phone:"98480 11223",src:"Walk-in",req:"4 sliding windows, 3BHK",status:"New",date:"2026-11-02"},
+{id:"e2",name:"Anita Sharma",phone:"99890 44556",src:"WhatsApp",req:"Glass partition for office",status:"Site visit",date:"2026-11-01"},
+{id:"e3",name:"Suresh Constructions",phone:"90000 77880",src:"Referral",req:"24 DGU windows villa project",status:"New",date:"2026-10-30"}];
+const ADD:Record<string,number>={Mesh:60,Grill:120,Installation:40};
+const STAGES=["Confirmed","Measurement","Cutting","Fabrication","Glazing","QC","Ready","Dispatched","Delivered","Installed","Handed over"];
+const inr=(n:number)=>"₹"+Math.round(n).toLocaleString("en-IN");
+const uid=()=>Math.random().toString(36).slice(2,8);
+const today=()=>new Date().toISOString().slice(0,10);
+const fy=(d:Date)=>{const y=d.getFullYear()%100;return d.getMonth()>=3?`${y}-${y+1}`:`${y-1}-${y}`};
+const oNo=(n:string)=>"O-"+n.replace(/^Q-/,"").replace(/^NGA\//,"").replace(/\//g,"-");
+const TL=(t:string)=>(t||"").split("\n").filter(Boolean);
+const CG=(a:number[])=><colgroup>{a.map((w,i)=><col key={i} style={{width:w+"%"}}/>)}</colgroup>;
+const wd=(n:number):string=>{const a=["","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten","Eleven","Twelve","Thirteen","Fourteen","Fifteen","Sixteen","Seventeen","Eighteen","Nineteen"],b=["","","Twenty","Thirty","Forty","Fifty","Sixty","Seventy","Eighty","Ninety"];
+ const h=(x:number):string=>x<20?a[x]:x<100?b[Math.floor(x/10)]+(x%10?" "+a[x%10]:""):a[Math.floor(x/100)]+" Hundred"+(x%100?" and "+h(x%100):"");
+ const c=Math.floor(n/1e7),l=Math.floor(n/1e5)%100,k=Math.floor(n/1e3)%100,r=n%1000;return[c&&h(c)+" Crore",l&&h(l)+" Lakh",k&&h(k)+" Thousand",r&&((r<100&&(c||l||k)?"and ":"")+h(r))].filter(Boolean).join(" ")||"Zero"};
+function useLS<T>(k:string,d:T):[T,Dispatch<SetStateAction<T>>]{
+ const[v,s]=useState<T>(d);const[ok,setOk]=useState(false);
+ useEffect(()=>{try{const x=localStorage.getItem(k);if(x)s(JSON.parse(x))}catch{}setOk(true)},[k]);
+ useEffect(()=>{if(ok)localStorage.setItem(k,JSON.stringify(v))},[v,ok,k]);
+ return[v,s];
+}
+function calc(l:L,dim:"in"|"mm"){
+ if(l.custom)return{area:0,bill:0,amt:l.qty*l.rate};
+ const f=dim==="mm"?1/25.4:1,r=(v:number)=>Math.ceil((v*f)/3)*3;
+ const area=(r(l.w)*r(l.h))/144,bill=Math.max(area,l.minArea);
+ const base=l.unit==="sqft"?bill*l.rate:l.unit==="rft"?(r(l.w)/12)*l.rate:l.rate*Math.max(1,0)+0;
+ const pcBase=l.unit==="pc"?l.rate:base;
+ const add=l.add.reduce((s,a)=>s+ADD[a]*bill,0);
+ return{area,bill,amt:(pcBase+add)*l.qty};
+}
+const tot=(q:Q)=>{const sub=q.lines.reduce((s,l)=>s+calc(l,q.dim).amt,0),d=sub*q.disc/100,taxable=sub-d,gst=q.gst?taxable*(q.gstRate??18)/100:0;return{sub,d,taxable,gst,total:taxable+gst}};
+const specOf=(p:P)=>[p.series,p.glass,p.finish].filter(x=>x&&x!=="-").join(" · ")+(p.desc?" — "+p.desc:"");
+const ln=(p:P,w:number,h:number,qty:number,add:string[]=[],rate?:number):L=>({pid:p.id,name:p.name,spec:specOf(p),unit:p.unit,minArea:p.minArea,rate:rate??p.rate,ov:false,w,h,qty,add});
+const SQ:Q[]=[
+{id:"q1",no:"Q-1001",date:"2026-10-28",name:"Meera Iyer",phone:"98765 43210",email:"meera@example.com",addr:"Plot 42, Jubilee Hills, Hyderabad",site:"3BHK Apartment",dim:"in",lines:[ln(SEED[1],60,48,4,["Mesh"],520),ln(SEED[15],36,48,2,[],780),ln(SEED[22],48,60,1,[],410)],disc:5,valid:15,status:"Accepted",ver:2},
+{id:"q2",no:"Q-1002",date:"2026-11-01",name:"Anita Sharma",phone:"99890 44556",email:"anita@example.com",addr:"Madhapur, Hyderabad",site:"Office fit-out",dim:"in",lines:[ln(SEED[22],120,96,1,[],640),ln(SEED[11],48,48,3,[],1150)],disc:0,valid:15,status:"Sent",ver:1},
+{id:"q3",no:"Q-1003",date:"2026-11-03",name:"Suresh Constructions",phone:"90000 77880",email:"",addr:"Gachibowli, Hyderabad",site:"Villa project",dim:"in",lines:[ln(SEED[11],48,60,24,["Installation"],1150)],disc:8,valid:15,status:"Draft",ver:1}];
+const SO:Or[]=[{id:"o1",no:"O-1001",name:"Meera Iyer",total:tot(SQ[0]).total,stage:3,pay:[{amt:60000,date:"2026-10-30",mode:"UPI",note:"Advance 50%"}],lines:SQ[0].lines,ist:[4,3,5],dim:"in",site:"3BHK Apartment",phone:"98765 43210",addr:"Plot 42, Jubilee Hills, Hyderabad"}];
+const Win=({n}:{n:string})=>{const k=/sliding/i.test(n)?(/3[- ]track/i.test(n)?3:2):/casement/i.test(n)?"c":/double|dgu/i.test(n)?"d":/partition/i.test(n)?"p":/wardrobe/i.test(n)?"w":"f";
+return<svg viewBox="0 0 120 90" className="win"><defs><linearGradient id="gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#e4f5ff"/><stop offset="1" stopColor="#7fb8e6"/></linearGradient></defs>
+<rect x="6" y="6" width="108" height="78" rx="4" fill="#9aa8b5"/><rect x="12" y="12" width="96" height="66" fill="url(#gl)"/>
+{(k===2||k===3)&&<line x1="60" y1="12" x2="60" y2="78" stroke="#9aa8b5" strokeWidth="5"/>}{k===3&&<><line x1="44" y1="12" x2="44" y2="78" stroke="#9aa8b5" strokeWidth="4"/><line x1="76" y1="12" x2="76" y2="78" stroke="#9aa8b5" strokeWidth="4"/></>}
+{k==="c"&&<><line x1="60" y1="12" x2="60" y2="78" stroke="#9aa8b5" strokeWidth="5"/><circle cx="54" cy="46" r="2.5" fill="#445"/><circle cx="66" cy="46" r="2.5" fill="#445"/></>}
+{k==="d"&&<rect x="20" y="20" width="80" height="50" fill="none" stroke="#fff" strokeWidth="2" opacity=".8"/>}{k==="w"&&<><line x1="40" y1="12" x2="40" y2="78" stroke="#fff" strokeWidth="3" opacity=".7"/><line x1="80" y1="12" x2="80" y2="78" stroke="#fff" strokeWidth="3" opacity=".7"/></>}
+<path d="M18 74 L50 16 L60 16 L28 74Z" fill="#fff" opacity=".35"/></svg>};
+const Fld=({l,children}:{l:string;children:React.ReactNode})=><div><label>{l}</label>{children}</div>;
+
+export default function App(){
+ const[tab,setTab]=useState("dash");
+ const[P,setP]=useCloud<P>("products",SEED);const[E,setE]=useCloud<En>("enquiries",ENQ);
+ const[Q,setQ]=useCloud<Q>("quotes",SQ);const[O,setO]=useCloud<Or>("orders",SO);const[S,setS]=useCloudDoc<any>("business",DEF);const[A,setA]=useLS<any[]>("ng2_act",[]);const log=(m:string)=>setA(a=>[{t:new Date().toLocaleString("en-IN"),m},...a].slice(0,200));
+ useDiffLog("Product",P,x=>x.name,log);useDiffLog("Quotation",Q,x=>x.no+" ("+x.name+") "+x.status+" v"+x.ver,log);useDiffLog("Order",O,x=>x.no+" stage "+STAGES[x.stage]+", "+x.pay.length+" payment(s)",log);useDiffLog("Enquiry",E,x=>x.name+" – "+x.status,log);
+ const[ed,setEd]=useState<P|null>(null);const[dq,setDq]=useState<Q|null>(null);const[view,setView]=useState<Q|null>(null);
+ const[ne,setNe]=useState<En|null>(null);const[pm,setPm]=useState<{id:string;amt:string;mode:string;note:string}|null>(null);const[fc,setFc]=useState("All");const[RC]=useCloudDoc<any>("recipe",RD);
+ const nxt=()=>{const n=Q.filter(q=>q.no.startsWith("NGA/")).map(q=>+(q.no.split("/").pop()||0));return "NGA/"+fy(new Date())+"/"+(Math.max(+(S.qstart||138)-1,...n)+1)};
+ const newQ=(e?:En):Q=>({id:uid(),no:nxt(),date:today(),name:e?.name||"",phone:e?.phone||"",email:"",addr:"",site:"",dim:"in",lines:[],disc:0,valid:15,status:"Draft",ver:1});
+ const collected=O.reduce((s,o)=>s+o.pay.reduce((a,p)=>a+p.amt,0),0),ordTotal=O.reduce((s,o)=>s+o.total,0);
+ const nav=(t:string)=>{setTab(t);setView(null);setDq(null)};
+ const GR:[string,string,string,[string,string][]][]=[["dash","Dashboard","▦",[]],["sales","Sales","✉",[["enq","Enquiries"],["visit","Site visits"],["quo","Quotations"],["cus","Customers"]]],["work","Orders & Production","◈",[["ord","Orders & payments"],["pro","Production board"],["bar","Bar cutting"]]],["cat","Products & Costing","◫",[["prod","Products"],["cost","Costing"]]],["acc","Accounts","₹",[["exp","Expenses"],["rep","Reports"]]],["adm","Settings","☰",[["set","Settings"],["act","Activity log"]]]];
+ const grp=GR.find(g=>g[0]===tab||g[3].some(x=>x[0]===tab));
+ return<><div className="side"><div className="brand"><div className="logo">NG</div><div><b>National Glass</b><small>&amp; Aluminium</small></div></div>
+ {GR.map(g=><button key={g[0]} className={grp===g?"on":""} onClick={()=>nav(g[3].length?g[3][0][0]:g[0])}><span className="i">{g[2]}</span>{g[1]}</button>)}
+ <div className="sp"/><button onClick={()=>{if(confirm("Reset all demo data?")){localStorage.clear();location.reload()}}}>Reset demo</button></div>
+ <div className={"main"+(tab==="visit"?"":" ro")}>
+ {grp&&grp[3].length>1&&<div className="subtabs noprint">{grp[3].map(([k,n])=><button key={k} className={tab===k?"on":""} onClick={()=>nav(k)}>{n}</button>)}</div>}
+
+ {tab==="dash"&&<><div className="hero"><div><div className="eyebrow">Welcome back</div><h1>Business at a glance</h1><p>{O.length} active orders · {Q.filter(q=>q.status==="Sent").length} quotes awaiting reply · {inr(ordTotal-collected)} to collect</p></div><button className="btn w" onClick={()=>{setDq(newQ());setTab("quo")}}>+ New quotation</button></div>
+ <div className="grid">{([["Open enquiries",E.filter(e=>e.status!=="Converted"&&e.status!=="Lost").length,"✉","#2b7bb9"],["Quotations",Q.length,"❐","#7c5cd6"],["Order value",inr(ordTotal),"◈","#0f9d8a"],["Collected",inr(collected),"✓","#2f9e44"],["Outstanding",inr(ordTotal-collected),"◔","#e8590c"]] as [string,any,string,string][]).map(([a,b,i,c])=><div className="stat" key={a} style={{"--c":c} as any}><span className="ic">{i}</span><small>{a}</small><b>{b}</b></div>)}</div>
+ <div className="two"><div className="card"><h3>Production pipeline</h3>{STAGES.map((s,i)=>{const n=O.filter(o=>o.stage===i).length;return<div className="bar" key={s}><span>{s}</span><i><u style={{width:n*100/Math.max(1,O.length)+"%"}}/></i><em>{n}</em></div>})}</div>
+ <div className="card"><h3>Recent quotations</h3>{[...Q].reverse().slice(0,5).map(q=><div className="li" key={q.id}><div><b>{q.name}</b><small>{q.no} · {q.date}</small></div><div style={{textAlign:"right"}}><b>{inr(tot(q).total)}</b><small>{q.status}</small></div></div>)}</div></div><Alerts O={O} Q={Q} S={S}/></>}
+
+ {tab==="enq"&&<><h1>Enquiries</h1><div className="row"><button className="btn" onClick={()=>setNe({id:uid(),name:"",phone:"",src:"Walk-in",req:"",status:"New",date:today()})}>+ New enquiry</button></div>
+ {ne&&<div className="card"><div className="f">
+ <Fld l="Name"><input value={ne.name} onChange={x=>setNe({...ne,name:x.target.value})}/></Fld>
+ <Fld l="Phone"><input value={ne.phone} onChange={x=>setNe({...ne,phone:x.target.value})}/></Fld>
+ <Fld l="Source"><select value={ne.src} onChange={x=>setNe({...ne,src:x.target.value})}>{["Walk-in","WhatsApp","Call","Website","Referral"].map(s=><option key={s}>{s}</option>)}</select></Fld>
+ <Fld l="Requirement"><input value={ne.req} onChange={x=>setNe({...ne,req:x.target.value})}/></Fld></div>
+ <button className="btn" onClick={()=>{if(!ne.name)return;setE([ne,...E.filter(e=>e.id!==ne.id)]);setNe(null)}}>Save</button> <button className="btn g" onClick={()=>setNe(null)}>Cancel</button></div>}
+ <div className="card"><table><thead><tr><th>Date</th><th>Customer</th><th>Source</th><th>Requirement</th><th>Status</th><th></th></tr></thead><tbody>
+ {E.map(e=><tr key={e.id}><td>{e.date}</td><td>{e.name}<div className="spec">{e.phone}</div></td><td>{e.src}</td><td>{e.req}</td>
+ <td><select className={"sel s"+e.status.split(" ")[1]||e.status} value={e.status} onChange={x=>setE(E.map(i=>i.id===e.id?{...i,status:x.target.value}:i))}>{["New","Site visit","Quoted","Converted","Lost"].map(s=><option key={s}>{s}</option>)}</select></td>
+ <td><button className="btn s" onClick={()=>{setDq(newQ(e));setE(E.map(i=>i.id===e.id?{...i,status:"Quoted"}:i));setTab("quo")}}>Make quote</button> <button className="btn s r" onClick={()=>setE(E.filter(i=>i.id!==e.id))}>Delete</button></td></tr>)}</tbody></table></div></>}
+
+ {tab==="prod"&&<><h1>Product &amp; rate master</h1><div className="row"><button className="btn" onClick={()=>setEd({id:uid(),name:"",cat:"Windows",series:"",glass:"",finish:"",unit:"sqft",rate:0,minArea:0,desc:""})}>+ Add product</button></div>
+ {ed&&<div className="card"><div className="f">
+ <Fld l="Name"><input value={ed.name} onChange={x=>setEd({...ed,name:x.target.value})}/></Fld>
+ <Fld l="Category"><select value={ed.cat} onChange={x=>setEd({...ed,cat:x.target.value})}>{["Windows","Doors","Partitions","Interiors","Profiles","Glass"].map(s=><option key={s}>{s}</option>)}</select></Fld>
+ <Fld l="Profile series"><input value={ed.series} onChange={x=>setEd({...ed,series:x.target.value})}/></Fld>
+ <Fld l="Glass"><input value={ed.glass} onChange={x=>setEd({...ed,glass:x.target.value})}/></Fld>
+ <Fld l="Finish"><input value={ed.finish} onChange={x=>setEd({...ed,finish:x.target.value})}/></Fld>
+ <Fld l="Pricing unit"><select value={ed.unit} onChange={x=>setEd({...ed,unit:x.target.value as Unit})}><option value="sqft">per sq ft</option><option value="rft">per running ft</option><option value="pc">per piece</option></select></Fld>
+ <Fld l="Rate (₹)"><input type="number" value={ed.rate} onChange={x=>setEd({...ed,rate:+x.target.value})}/></Fld>
+ <Fld l="Min area (sq ft)"><input type="number" value={ed.minArea} onChange={x=>setEd({...ed,minArea:+x.target.value})}/></Fld></div>
+ <Fld l="Description"><textarea rows={2} value={ed.desc} onChange={x=>setEd({...ed,desc:x.target.value})}/></Fld><br/>
+ <button className="btn" onClick={()=>{if(!ed.name)return;setP(P.some(p=>p.id===ed.id)?P.map(p=>p.id===ed.id?ed:p):[...P,ed]);setEd(null)}}>Save product</button> <button className="btn g" onClick={()=>setEd(null)}>Cancel</button></div>}
+ <div className="row">{["All","Windows","Doors","Partitions","Interiors","Profiles","Glass"].map(c=><button key={c} className={"chip"+(fc===c?" on":"")} onClick={()=>setFc(c)}>{c}</button>)}</div>
+ <div className="pgrid">{P.filter(p=>fc==="All"||p.cat===fc).map(p=><div className="pcard" key={p.id}><div className="art"><Win n={p.name}/><span className="tag">{p.cat}</span></div><div className="pb"><h3>{p.name}</h3><div className="spec">{p.desc}</div><div className="chips">{[p.series,p.glass,p.finish].filter(x=>x&&x!=="-").map(x=><span key={x}>{x}</span>)}</div>
+ <div className="price">{p.rate>0?<b>{inr(p.rate)}</b>:<b style={{color:"#b3382c",fontSize:20}}>Rate not set</b>}<small> / {p.unit==="sqft"?"sq ft":p.unit==="rft"?"running ft":"piece"}{p.minArea>0?" · min "+p.minArea+" sq ft":""}</small></div>
+ <div className="row" style={{margin:0}}><button className="btn s g" onClick={()=>setEd(p)}>Edit</button><button className="btn s r" onClick={()=>confirm("Delete "+p.name+"? Old quotes keep their saved rates.")&&setP(P.filter(i=>i.id!==p.id))}>Delete</button></div></div></div>)}</div></>}
+
+ {tab==="cus"&&<Customers Q={Q} O={O} S={S} tot={tot}/>}{tab==="exp"&&<Expenses/>}{tab==="rep"&&<Reports Q={Q} O={O} E={E} tot={tot}/>}{tab==="act"&&<ActivityLog A={A}/>}{tab==="set"&&<Settings S={S} setS={setS}/>}
+ {tab==="visit"&&<SiteVisit P={P} S={S} onQuote={(v:any)=>{const f=v.unit==="ft"?12:v.unit==="mm"?1/25.4:1,qq=newQ();setDq({...qq,name:v.name,phone:v.phone,site:v.site,dim:"in",lines:v.rows.filter((r:any)=>r.pid&&r.w>0&&r.h>0).map((r:any)=>ln(P.find(x=>x.id===r.pid)!,Math.round(r.w*f*10)/10,Math.round(r.h*f*10)/10,r.q,v.inst?["Installation"]:[]))});setTab("quo")}}/>}
+ {tab==="pro"&&<Production O={O} setO={setO} S={S} P={P} go={setTab}/>}
+ {tab==="bar"&&<BarCutting/>}
+ {tab==="cost"&&<Costing onSave={(p:any)=>{setP(a=>[...a.filter(x=>x.id!==p.id),p]);setTab("prod")}}/>}
+
+ {tab==="quo"&&!dq&&!view&&<><h1>Quotations</h1><div className="row"><button className="btn" onClick={()=>setDq(newQ())}>+ New quotation</button></div>
+ <div className="card"><table><thead><tr><th>No.</th><th>Customer</th><th>Date</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>
+ {Q.map(q=><tr key={q.id}><td>{q.no} <span className="tag">v{q.ver}</span></td><td>{q.name}</td><td>{q.date}</td><td>{inr(tot(q).total)}</td>
+ <td><select className={"sel s"+q.status} value={q.status} onChange={x=>setQ(Q.map(i=>i.id===q.id?{...i,status:x.target.value}:i))}>{["Draft","Sent","Accepted","Rejected"].map(s=><option key={s}>{s}</option>)}</select></td>
+ <td><button className="btn s g" onClick={()=>setView(q)}>View / Print</button> <button className="btn s g" onClick={()=>setDq(q)}>Edit (new version)</button> {q.status==="Accepted"&&!O.some(o=>o.no===oNo(q.no))&&<button className="btn s" onClick={()=>{setO([...O,{id:uid(),no:oNo(q.no),name:q.name,total:tot(q).total,stage:0,pay:[],lines:q.lines.filter(l=>!l.custom),ist:q.lines.filter(l=>!l.custom).map(()=>0),dim:q.dim,site:q.site,phone:q.phone,addr:q.addr}]);setTab("ord")}}>Convert to order</button>} <button className="btn s r" onClick={()=>setQ(Q.filter(i=>i.id!==q.id))}>Delete</button></td></tr>)}</tbody></table>{!Q.length&&<p className="spec">No quotations yet.</p>}</div></>}
+
+ {tab==="quo"&&dq&&(()=>{const q=dq,t=tot(q),ex=Q.some(x=>x.id===q.id),set=(k:string,v:any)=>setDq({...q,[k]:v}),upL=(i:number,p:Partial<L>)=>set("lines",q.lines.map((l,j)=>j===i?{...l,...p}:l));
+ const pick=(i:number,id:string)=>{const p=P.find(x=>x.id===id);if(p)upL(i,{pid:p.id,name:p.name,spec:specOf(p),unit:p.unit,minArea:p.minArea,rate:p.rate,ov:false})};
+ const f=q.dim==="mm"?1/25.4:1,rd=(v:number)=>Math.ceil(v*f/3)*3,okL=q.lines.filter(l=>l.custom?(!!l.name&&l.rate>0):(l.pid&&l.w>0&&l.h>0)),area=okL.reduce((s,l)=>s+calc(l,q.dim).bill*l.qty,0);
+ const cs=okL.filter(l=>!l.custom&&P.find(x=>x.id===l.pid)?.recipe==="upvc80-25t").map(l=>({cost:run([{h:l.h*(q.dim==="mm"?1:25.4),w:l.w*(q.dim==="mm"?1:25.4),q:l.qty}],RC,false).cost,amt:calc(l,q.dim).amt})),cc=cs.reduce((s,x)=>s+x.cost,0),ca=cs.reduce((s,x)=>s+x.amt,0);
+ return<><div className="row"><div><span className="eyebrow" style={{color:"#b9793a"}}>{ex?"Revising quotation":"New quotation"}</span><h1 style={{margin:0}}>{q.no} <span className="tag">v{q.ver}</span></h1></div></div>
+ <div className="qb"><div>
+ <div className="card"><h3>1 · Customer &amp; project</h3><div className="f">
+ <Fld l="To (company / person)"><input value={q.name} placeholder="Full name" onChange={x=>set("name",x.target.value)}/></Fld><Fld l="Phone"><input value={q.phone} onChange={x=>set("phone",x.target.value)}/></Fld>
+ <Fld l="Email"><input value={q.email} placeholder="optional" onChange={x=>set("email",x.target.value)}/></Fld><Fld l="Site / project"><input value={q.site} placeholder="e.g. 3BHK, Jubilee Hills" onChange={x=>set("site",x.target.value)}/></Fld></div>
+ <div className="f"><Fld l="Location / address line"><input value={q.addr} onChange={x=>set("addr",x.target.value)}/></Fld><Fld l="Sizes entered in"><div className="seg">{(["in","mm"] as const).map(d=><button key={d} className={q.dim===d?"on":""} onClick={()=>set("dim",d)}>{d==="in"?"Inches":"mm"}</button>)}</div></Fld></div></div>
+ <div className="card"><div className="row"><h3 style={{margin:0}}>2 · Items</h3><div className="sp"/><button className="btn" onClick={()=>set("lines",[...q.lines,{pid:"",name:"",spec:"",unit:"sqft",minArea:0,rate:0,ov:false,w:0,h:0,qty:1,add:[]}])}>+ Add item</button><button className="btn g" onClick={()=>set("lines",[...q.lines,{pid:"",name:"",spec:"",unit:"sqft",minArea:0,rate:0,ov:false,w:0,h:0,qty:1,add:[],custom:true,uom:"nos"}])}>+ Custom line</button></div>
+ {!q.lines.length&&<div className="empty">No items yet. Click “+ Add item”, pick a product, and its specs and rate fill in automatically.</div>}
+ {q.lines.map((l,i)=>{const c=calc(l,q.dim);if(l.custom)return <div className="ql" key={i}><div className="qh"><span className="qn2">{i+1}</span><b style={{flex:1}}>Custom line (service, freight, extras…)</b><button className="btn s r" onClick={()=>set("lines",q.lines.filter((_,j)=>j!==i))}>Remove</button></div><div className="qbody"><Fld l="Description"><textarea rows={2} value={l.name} onChange={x=>upL(i,{name:x.target.value})}/></Fld>
+ <div className="qin"><Fld l="Quantity"><input type="number" step="any" value={l.qty||""} onChange={x=>upL(i,{qty:+x.target.value})}/></Fld><Fld l="Unit"><select value={l.uom||"nos"} onChange={x=>upL(i,{uom:x.target.value})}>{["sqft","rft","nos","trip","lot","sheet","set","kg"].map(u=><option key={u}>{u}</option>)}</select></Fld><Fld l="Rate ₹"><input type="number" step="any" value={l.rate||""} onChange={x=>upL(i,{rate:+x.target.value})}/></Fld><Fld l="Amount"><b style={{fontSize:22}}>{inr(c.amt)}</b></Fld></div></div></div>;return<div className="ql" key={i}><div className="qh"><span className="qn2">{i+1}</span>
+ <select value={l.pid} onChange={x=>pick(i,x.target.value)}><option value="">Select product…</option>{P.map(p=><option key={p.id} value={p.id}>{p.name}{p.rate>0?" — "+inr(p.rate)+"/"+(p.unit==="sqft"?"sqft":p.unit==="rft"?"rft":"pc"):" — rate pending"}</option>)}</select>
+ <button className="btn s r" onClick={()=>set("lines",q.lines.filter((_,j)=>j!==i))}>Remove</button></div>
+ {l.pid?<div className="qbody"><div className="qa"><Win n={l.name}/><div><b style={{fontSize:16}}>{l.name}</b><div className="spec">{l.spec}</div></div></div>
+ <div className="qin"><Fld l={`Width (${q.dim})`}><input type="number" value={l.w||""} onChange={x=>upL(i,{w:+x.target.value})}/></Fld><Fld l={`Height (${q.dim})`}><input type="number" value={l.h||""} onChange={x=>upL(i,{h:+x.target.value})}/></Fld>
+ <Fld l="Quantity"><input type="number" min={1} value={l.qty} onChange={x=>upL(i,{qty:Math.max(1,+x.target.value)})}/></Fld>
+ <Fld l={l.ov?"Special rate ₹":"Rate ₹ (locked)"}><input type="number" disabled={!l.ov} value={l.rate} onChange={x=>upL(i,{rate:+x.target.value})}/></Fld></div>
+ <div className="tgs">{Object.keys(ADD).map(a=><button key={a} className={"tg"+(l.add.includes(a)?" on":"")} onClick={()=>upL(i,{add:l.add.includes(a)?l.add.filter(z=>z!==a):[...l.add,a]})}>{a} · ₹{ADD[a]}/sqft</button>)}
+ <div className="sp"/><button className={"tg"+(l.ov?" on":"")} onClick={()=>upL(i,{ov:!l.ov})}>Special rate</button></div>
+ <div className="kv"><span>Billed size <b style={{all:"unset",color:"#1d2a30",fontWeight:600}}>{rd(l.w)}″ × {rd(l.h)}″</b></span><span>Area {c.area.toFixed(2)} sqft · billed {c.bill.toFixed(2)} sqft</span><b>{inr(c.amt)}</b></div>{P.find(x=>x.id===l.pid)?.recipe==="upvc80-25t"&&l.w>0&&l.h>0&&(()=>{const mm=q.dim==="mm"?1:25.4,o=run([{h:l.h*mm,w:l.w*mm,q:l.qty}],RC,false),m=+(S.margin??25),pr=c.amt-o.cost,pf=o.cost?pr*100/o.cost:0,sug=o.cost*(1+m/100)/(c.bill*l.qty);
+ return<div className={"cc"+(pr<=0?" bad":pf<m?" low":"")}><b>Cost check · owner only</b><span>Cost to make {inr(o.cost)}</span><span>Your price {inr(c.amt)}</span><span>Profit <em>{inr(pr)} ({pf.toFixed(0)}%)</em></span><span>{pr<=0?"Below cost!":pf<m?"Below your "+m+"% target":"Healthy margin"}</span><div className="sp"/><span>Suggested ₹{Math.round(sug)}/sq ft</span><button className="btn s" onClick={()=>upL(i,{rate:Math.round(sug),ov:true})}>Use suggested rate</button></div>})()}</div>
+ :<div className="spec" style={{padding:16}}>Choose a product above. Specs, description and rate fill in automatically.</div>}</div>})}</div><div className="card"><h3>3 · Subject, terms &amp; note</h3><label>Line below “Dear sir,”</label><input value={q.subject??"We are pleased to submit our best quotation for ;"} onChange={x=>set("subject",x.target.value)}/><br/><br/>
+ <label>Terms (one per line)</label><textarea rows={4} value={(q.terms??TL(S.terms)).join("\n")} onChange={x=>set("terms",x.target.value.split("\n"))}/><br/><br/><label>Note (optional)</label><input value={q.note||""} onChange={x=>set("note",x.target.value)}/></div></div>
+ <aside className="qs"><div className="card"><h3>Summary</h3>
+ {okL.map((l,i)=><div className="sr" key={i}><span>{l.name} <small>×{l.qty}</small></span><b>{inr(calc(l,q.dim).amt)}</b></div>)}{!okL.length&&<p className="spec">Add items with sizes to see the total.</p>}
+ <div className="sr"><small>Total billed area</small><span>{area.toFixed(1)} sqft</span></div><div className="sr"><span>Subtotal</span><b>{inr(t.sub)}</b></div>
+ <div className="sr" style={{alignItems:"center"}}><span>Discount %</span><input type="number" style={{width:80}} value={q.disc} onChange={x=>set("disc",+x.target.value)}/><span>−{inr(t.d)}</span></div>
+ <div className="sr" style={{alignItems:"center"}}><label style={{margin:0,display:"flex",gap:10,alignItems:"center",textTransform:"none",fontSize:13,letterSpacing:0,color:"inherit"}}><span className={"sw"+(q.gst?" on":"")} onClick={()=>{const cur=q.terms??TL(S.terms);setDq({...q,gst:!q.gst,terms:q.gst?(cur.some((x:string)=>/gst/i.test(x))?cur:[...TL(S.terms).filter((x:string)=>/gst/i.test(x)),...cur]):cur.filter((x:string)=>!/gst/i.test(x))})}}/>Charge GST</label>
+ {q.gst&&<span style={{display:"flex",gap:6,alignItems:"center"}}><input type="number" style={{width:64}} value={q.gstRate??18} onChange={x=>set("gstRate",+x.target.value)}/>%</span>}</div>
+ {q.gst&&<><div className="sr"><span>Type</span><select style={{width:"auto"}} value={q.gstType||"cgst"} onChange={x=>set("gstType",x.target.value)}><option value="cgst">CGST + SGST</option><option value="igst">IGST</option></select></div>
+ <div className="sr"><span>Taxable value</span><b>{inr(t.taxable)}</b></div>
+ {(q.gstType==="igst"?[["IGST "+(q.gstRate??18)+"%",t.gst]]:[["CGST "+(q.gstRate??18)/2+"%",t.gst/2],["SGST "+(q.gstRate??18)/2+"%",t.gst/2]]).map(([a,b]:any)=><div className="sr" key={a}><span>{a}</span><span>{inr(b)}</span></div>)}</>}
+ <div className="spec" style={{marginTop:8}}>{q.gst?"Total including GST":"Total (GST not charged)"}</div>
+ <div className="big">{inr(t.total)}</div>
+ {cs.length>0&&<div className="own"><b>Owner view</b> (costed items)<br/>Cost to make {inr(cc)}<br/>Estimated profit <b>{inr(ca-cc)}</b> ({cc?Math.round((ca-cc)*100/cc):0}%)</div>}
+ <Fld l="Valid for (days)"><input type="number" value={q.valid} onChange={x=>set("valid",+x.target.value)}/></Fld><br/>
+ <button className="btn full" disabled={!q.name||!okL.length} style={{opacity:!q.name||!okL.length?.5:1}} onClick={()=>{setQ(ex?Q.map(x=>x.id===q.id?{...q,ver:q.ver+1}:x):[...Q,q]);setDq(null)}}>{ex?"Save as v"+(q.ver+1):"Save quotation"}</button>
+ <button className="btn g full" onClick={()=>setDq(null)}>Cancel</button>{(!q.name||!okL.length)&&<p className="spec">Enter a customer name and at least one item with a size to save.</p>}</div></aside></div></>})()}
+
+ {tab==="quo"&&view&&(()=>{const q=view,t=tot(q),f2=(n:number)=>n.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2}),U:any={sqft:"sqft",rft:"rft",pc:"nos"},rows:any[]=[];
+ q.lines.forEach(l=>{if(l.custom){if(l.name)rows.push({d:l.name,pre:1,qty:l.qty,u:l.uom||"nos",r:l.rate,a:l.qty*l.rate});return}if(!l.pid)return;const c=calc(l,q.dim),ad=l.add.map(a=>({a,v:ADD[a]*c.bill*l.qty})),base=c.amt-ad.reduce((s,x)=>s+x.v,0);
+  rows.push({d:l.name,s:l.spec,n:"Size : "+l.w+" x "+l.h+" "+q.dim+" × "+l.qty+" nos",qty:l.unit==="sqft"?c.bill*l.qty:l.unit==="rft"?base/(l.rate||1):l.qty,u:U[l.unit],r:l.rate,a:base});
+  ad.forEach(x=>rows.push({d:x.a+" (add-on)",qty:c.bill*l.qty,u:"sqft",r:ADD[x.a],a:x.v}))});
+ rows.forEach((r,i)=>r.no=i+1);const pad=[...rows];while(pad.length<8)pad.push({blank:1});
+ const terms=(q.terms??TL(S.terms)).filter((x:string)=>x.trim()),w=wd(Math.round(t.total)),words=w.charAt(0)+w.slice(1).toLowerCase()+" only.";
+ const msg="Dear "+q.name+",\n\nPlease find quotation "+q.no+" for "+inr(t.total)+".\n\n– "+S.name;
+ return<><div className="row noprint"><button className="btn g" onClick={()=>setView(null)}>← Back</button><div className="sp"/><button className="btn" onClick={()=>window.print()}>Download PDF / Print</button><a className="btn g" style={{textDecoration:"none"}} target="_blank" href={"https://wa.me/91"+q.phone.replace(/\D/g,"")+"?text="+encodeURIComponent(msg)}>WhatsApp</a>{q.email&&<a className="btn g" style={{textDecoration:"none"}} href={"mailto:"+q.email+"?subject="+encodeURIComponent("Quotation "+q.no+" – "+S.name)+"&body="+encodeURIComponent(msg)}>Email</a>}</div>
+ <div className="nq">{S.headImg?<img className="nq-img" alt="" src={S.headImg}/>:<><div className="nq-hd"><div className="br"><b>N</b>ATIONAL<small>GLASS &amp; ALUMINIUM · {S.tagline}</small></div><p><b>PROJECTS UNDERTAKEN:</b> {S.projects}</p></div><div className="nq-ad">📍 {S.addr}</div></>}
+ <div className="nq-top"><span className="r">QUOTATION</span><span style={{textAlign:"right"}}>Q NO. : <span className="r">{q.no}</span><br/><span className="d">DATE : {q.date.split("-").reverse().join("-")}</span></span></div>
+ <div className="nq-to">To,<br/>{q.name}.<br/>{q.addr}<br/>Dear sir,<div style={{fontSize:16,margin:"4px 0 2px"}}>{q.subject??"We are pleased to submit our best quotation for ;"}</div></div>
+ <table className="nq-t">{CG([6,48,10,8,12,16])}<thead><tr><th>S.no</th><th>Description</th><th>QTY</th><th>UOM</th><th>RATE</th><th>AMOUNT</th></tr></thead><tbody>
+ {pad.map((r:any,i:number)=>r.blank?<tr key={i} className="bl"><td/><td/><td/><td/><td/><td/></tr>:<tr key={i}><td>{r.no}</td><td className="l" style={{whiteSpace:"pre-line"}}><span style={{fontWeight:r.pre?"normal":"bold"}}>{r.d}</span>{r.s&&<div className="sm">{r.s}</div>}{r.n&&<div className="sm">{r.n}</div>}</td><td>{f2(r.qty)}</td><td className="c">{r.u}</td><td>{f2(r.r)}</td><td>{f2(r.a)}</td></tr>)}
+ {q.disc>0&&<tr><td/><td className="rr">Less : discount ({q.disc}%)</td><td/><td/><td/><td>− {f2(t.d)}</td></tr>}
+ <tr className="tv"><td colSpan={4} className="l"><i>TERMS :</i></td><td className="c">TAXABLE VALUE</td><td>₹ {f2(t.taxable)}</td></tr>
+ {q.gst&&(q.gstType==="igst"?[["IGST @ "+(q.gstRate??18)+"%",t.gst]]:[["CGST @ "+(q.gstRate??18)/2+"%",t.gst/2],["SGST @ "+(q.gstRate??18)/2+"%",t.gst/2]]).map(([a,b]:any)=><tr key={a} className="tv"><td colSpan={4} className="l"/><td className="c">{a}</td><td>₹ {f2(b)}</td></tr>)}
+ {q.gst&&<tr className="tv"><td colSpan={4} className="l"/><td className="c">GRAND TOTAL</td><td>₹ {f2(t.total)}</td></tr>}
+ {terms.map((x:string,i:number)=><tr key={i} className="tv"><td><i>{i+1}</i></td><td colSpan={3} className="l"><i>{x}</i></td><td/><td/></tr>)}
+ <tr><td colSpan={6} className="l"><i style={{fontSize:12,fontWeight:"bold"}}>Amount in words : {words}</i></td></tr>
+ {q.note&&<tr><td colSpan={6} className="l" style={{fontSize:12}}>Note : {q.note}</td></tr>}
+ <tr><td colSpan={3} className="wait">{S.closing}</td><td colSpan={3} className="sg l"><div>For {String(S.name).replace("&","AND").toUpperCase()}</div>{S.sign?<img src={S.sign} alt="" style={{height:46,display:"block",margin:"4px 0"}}/>:<div style={{height:46}}/>}<div>{S.role}</div></td></tr></tbody></table>
+ {S.footImg?<img className="nq-img" alt="" src={S.footImg}/>:<div className="nq-ft"><div>📞 {S.phone}</div><div style={{textAlign:"center"}}>GSTIN: {S.gstin}<br/>MSME : {S.msme}</div><div>✉ {S.email}</div></div>}</div></>})()}
+
+ {tab==="ord"&&<><h1>Orders &amp; payments</h1>{!O.length&&<div className="card">Accept a quotation, then use “Convert to order”.</div>}
+ {O.map(o=>{const paid=o.pay.reduce((s,p)=>s+p.amt,0),bal=o.total-paid,pc=o.total?Math.round(paid*100/o.total):0,upd=(p:Partial<Or>)=>setO(O.map(x=>x.id===o.id?{...x,...p}:x));
+ const st=o.stage,nxt=STAGES[st+1],phase=(i:number)=>i<2?0:i<7?1:2,PH=[["Order",2],["Factory",5],["Site",4]] as [string,number][],IST=["Pending","Cutting","Fabrication","Glazing","QC","Ready","Dispatched","Installed"];
+ return<div className="oc" key={o.id}><div className="oh"><div><div className="onum">{o.no}</div><div className="ocust">{o.name}</div><div className="spec" style={{color:"#9fb3bb"}}>{o.site||"—"}{o.phone?" · "+o.phone:""}</div></div><div className="sp"/><span className={"ostat "+(st>=10?"sdone":st>=7?"ssite":st>=2?"sfac":"")}>{st>=10?"Completed":st>=7?"Delivery & installation":st>=2?"In production":"Confirmed"}</span></div>
+ <div className="ob"><div className="og"><div className="omoney"><div className="ring" style={{"--p":pc} as any}><div><b>{pc}%</b><small>paid</small></div></div>
+ <div className="otiles"><div><small>Order total</small><b>{inr(o.total)}</b></div><div><small>Received</small><b style={{color:"#1e7a38"}}>{inr(paid)}</b></div><div><small>Balance</small><b style={{color:bal>0?"#c0392b":"#1e7a38"}}>{inr(bal)}</b></div></div></div>
+ <div><div className="otrack">{PH.map(([n,c],p)=><div className="ph" key={n} style={{flex:c}}><div className="phn">{n}</div><div className="phs">{STAGES.map((s,i)=>phase(i)===p&&<div key={s} className={"nd "+(i<st?"done":i===st?"cur":"")} onClick={()=>upd({stage:i})}><i>{i<st?"✓":i+1}</i><span>{s}</span></div>)}</div></div>)}</div>
+ {nxt&&<div className="row" style={{marginTop:14,marginBottom:0}}><span className="spec">Current stage: <b>{STAGES[st]}</b></span><div className="sp"/><button className="btn s" onClick={()=>upd({stage:st+1})}>Move to {nxt} →</button></div>}</div></div>
+ {(o.lines||[]).length>0&&<div><h3>Items ({o.lines.length})</h3><div className="oitems">{o.lines.map((l,i)=><div className="oi" key={i}><Win n={l.name}/><div><b>{l.name}</b><div className="spec">{l.w}×{l.h} {o.dim||"in"} · ×{l.qty}</div><span className="tag">{IST[(o.ist||[])[i]||0]}</span></div></div>)}</div></div>}
+ <div><div className="row" style={{marginBottom:10}}><h3 style={{margin:0}}>Payments</h3><div className="sp"/>{bal>0&&o.phone&&<a className="btn s g" style={{textDecoration:"none"}} target="_blank" href={"https://wa.me/91"+o.phone.replace(/\D/g,"")+"?text="+encodeURIComponent("Dear "+o.name+", a gentle reminder: "+inr(bal)+" is pending on "+o.no+". – "+S.name)}>WhatsApp reminder</a>}<button className="btn s" onClick={()=>setPm({id:o.id,amt:"",mode:"UPI",note:"Advance"})}>+ Record payment</button></div>
+ <div className="tl">{o.pay.map((p,i)=><div className="tli" key={i}><i/><b>{inr(p.amt)}</b> <span className="tag">{p.mode}</span><div className="spec">{p.date} · {p.note}</div></div>)}{bal>0&&<div className="tli due"><i/><b>{inr(bal)}</b> <span className="spec">balance due</span></div>}{!o.pay.length&&<div className="spec">No payments recorded yet.</div>}</div></div></div></div>})}</>}
+ </div>{pm&&<div className="ov" onClick={()=>setPm(null)}><div className="modal" onClick={e=>e.stopPropagation()}><h3>Record payment</h3><div className="f"><Fld l="Amount (₹)"><input type="number" autoFocus value={pm.amt} onChange={x=>setPm({...pm,amt:x.target.value})}/></Fld><Fld l="Mode"><select value={pm.mode} onChange={x=>setPm({...pm,mode:x.target.value})}>{["UPI","Cash","Bank transfer","Cheque"].map(m=><option key={m}>{m}</option>)}</select></Fld></div><Fld l="Note"><input value={pm.note} onChange={x=>setPm({...pm,note:x.target.value})}/></Fld><br/>
+ <button className="btn" onClick={()=>{const a=+pm.amt;if(a>0)setO(O.map(x=>x.id===pm.id?{...x,pay:[...x.pay,{amt:a,date:today(),mode:pm.mode,note:pm.note}]}:x));setPm(null)}}>Save payment</button> <button className="btn g" onClick={()=>setPm(null)}>Cancel</button></div></div>}</>;
+}
