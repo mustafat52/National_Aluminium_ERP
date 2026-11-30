@@ -198,3 +198,21 @@ label{font:500 12.5px 'IBM Plex Sans';letter-spacing:.1px;text-transform:none;co
  .nq-t{font-size:11px}.nq-t th,.nq-t td{padding:3px 4px}.nq-top .r{font-size:14px}
  .usr{left:auto;right:10px;top:calc(10px + env(safe-area-inset-top));bottom:auto;width:36px;height:36px;padding:3px;justify-content:center;border-radius:50%}.usr span:last-child{display:none}
 }
+/* site visit: simpler */
+.od summary{cursor:pointer;list-style:none;font:600 16px var(--hd);display:flex;flex-direction:column;gap:2px}.od summary::-webkit-details-marker{display:none}.od summary:after{content:"Tap to change";font:500 12px 'IBM Plex Sans';color:var(--teal)}.od[open] summary:after{content:"Tap to close"}
+.ck{display:flex;gap:8px;align-items:center;text-transform:none!important;font-size:14px!important;letter-spacing:0!important;color:#1b2a31!important;margin-top:8px}
+/* phone: tables become cards, nothing scrolls sideways */
+@media(max-width:900px){
+ .card table{min-width:0}
+ table[data-stack]{display:block;width:100%}table[data-stack] thead{display:none}table[data-stack] tbody{display:block}
+ table[data-stack] tr{display:block;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px;background:#fff}table[data-stack] tbody tr:hover{background:#fff}
+ table[data-stack] td{display:flex;justify-content:space-between;align-items:center;gap:12px;border:0;padding:6px 0;text-align:right}
+ table[data-stack] td:before{content:attr(data-label);font:600 11px 'IBM Plex Sans';letter-spacing:.4px;text-transform:uppercase;color:#7a8b94;text-align:left;flex:none;max-width:45%}
+ table[data-stack] td:first-child{justify-content:flex-start;text-align:left;font-weight:600;font-size:15px;border-bottom:1px dashed var(--line);margin-bottom:4px;padding-bottom:8px}
+ table[data-stack] td:first-child:before,table[data-stack] td[data-label=""]:before{display:none}
+ table[data-stack] td:empty{display:none}table[data-stack] td input,table[data-stack] td select{width:56%;text-align:right}table[data-stack] td:first-child input{width:100%;text-align:left}
+ table[data-stack="nohead"] td{display:inline-block;margin-right:14px;padding:2px 0;text-align:left}table[data-stack="nohead"] td:first-child{border:0;font-size:inherit;margin:0}
+ .opt{display:flex;flex-wrap:wrap;gap:14px}.opn:before{display:none}.opn:not(.has){display:none}.opn{min-width:72px}
+ .kan{grid-template-columns:1fr;overflow:visible}.kc:has(.kempty){display:none}
+ .otrack{flex-direction:column}.phs{flex-wrap:wrap;gap:8px 0}.nd:before,.st:before{display:none}.nd{min-width:64px}.steps{flex-wrap:wrap}
+}
