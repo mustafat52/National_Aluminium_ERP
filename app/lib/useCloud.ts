@@ -1,6 +1,7 @@
 "use client";
 import {useCallback,useEffect,useRef,useState,Dispatch,SetStateAction} from "react";
 import {sb} from "./supabase";
+import {logChanges,logEvent} from "./activity";
 const same=(a:any,b:any)=>JSON.stringify(a)===JSON.stringify(b);
 const SEED=process.env.NEXT_PUBLIC_SEED_DEMO==="1";
 /** Same shape as useState for a list. Saves to the Supabase table, or to browser storage when Supabase is not configured. */
@@ -16,7 +17,7 @@ export function useCloud<T extends {id:string}>(table:string,seed:T[]=[]):[T[],D
  useEffect(()=>{load();if(!sb)return;const ch=sb.channel("rt-"+table).on("postgres_changes",{event:"*",schema:"public",table},()=>load()).subscribe();return()=>{sb!.removeChannel(ch)}},[load,table]);
  useEffect(()=>{if(!sb&&ok)localStorage.setItem("ng4_"+table,JSON.stringify(rows))},[rows,ok,table]);
  const set:Dispatch<SetStateAction<T[]>>=useCallback(v=>{
-  const prev=ref.current,next:T[]=typeof v==="function"?(v as any)(prev):v;ref.current=next;setRows(next);
+  const prev=ref.current,next:T[]=typeof v==="function"?(v as any)(prev):v;ref.current=next;setRows(next);logChanges(table,prev,next);
   if(!sb)return;const pm=new Map(prev.map(r=>[r.id,r]));
   const up=next.filter(r=>!same(pm.get(r.id),r)).map(r=>({id:r.id,data:r}));
   const del=prev.filter(r=>!next.some(n=>n.id===r.id)).map(r=>r.id);
@@ -35,7 +36,7 @@ export function useCloudDoc<T>(key:string,def:T):[T,(v:T)=>void]{
   const ch=sb?sb.channel("doc-"+key).on("postgres_changes",{event:"*",schema:"public",table:"settings",filter:"id=eq."+key},pull).subscribe():null;
   return()=>{window.removeEventListener("ngdoc",ev);if(ch)sb!.removeChannel(ch)}},[key]);
  const set=useCallback((n:T)=>{setV(n);window.dispatchEvent(new CustomEvent("ngdoc",{detail:{key,val:n}}));
-  if(!sb){localStorage.setItem("ng3_doc_"+key,JSON.stringify(n));return}
-  clearTimeout(tm.current);tm.current=setTimeout(()=>{tm.current=null;sb!.from("settings").upsert({id:key,data:n}).then(({error}:any)=>error&&console.error(key,error.message))},600)},[key]);
+  if(!sb)localStorage.setItem("ng3_doc_"+key,JSON.stringify(n));
+  clearTimeout(tm.current);tm.current=setTimeout(()=>{tm.current=null;logEvent("changed",key==="recipe"?"the costing rates and rules":"the business settings","settings");if(sb)sb.from("settings").upsert({id:key,data:n}).then(({error}:any)=>error&&console.error(key,error.message))},600)},[key]);
  return[v,set];
 }

@@ -216,3 +216,7 @@ label{font:500 12.5px 'IBM Plex Sans';letter-spacing:.1px;text-transform:none;co
  .kan{grid-template-columns:1fr;overflow:visible}.kc:has(.kempty){display:none}
  .otrack{flex-direction:column}.phs{flex-wrap:wrap;gap:8px 0}.nd:before,.st:before{display:none}.nd{min-width:64px}.steps{flex-wrap:wrap}
 }
+/* activity log */
+.dh{font:600 12px 'IBM Plex Sans';letter-spacing:.5px;text-transform:uppercase;color:#7a8b94;margin:18px 0 6px}
+.ev{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid #eef2f4}.ev:last-child{border:0}
+.ev i{width:10px;height:10px;border-radius:50%;margin-top:6px;flex:none}.ev .et{flex:1;line-height:1.45}.ev .et small{display:block;color:#7a8b94;font-size:12px;margin-top:1px}.ev span{color:#7a8b94;font-size:12px;white-space:nowrap;margin-top:2px}

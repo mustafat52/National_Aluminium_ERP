@@ -1,11 +1,14 @@
 "use client";
 import {useEffect,useState,Dispatch,SetStateAction} from "react";
 import {useCloud,useCloudDoc} from "./lib/useCloud";
+import {logEvent} from "./lib/activity";
 import Costing,{run,D as RD} from "./Costing";
 import BarCutting from "./BarCutting";
 import Production from "./Production";
+import RateSheet from "./RateSheet";
+import Recipes from "./Recipes";
 import SiteVisit from "./SiteVisit";
-import {Customers,Expenses,Reports,Settings,ActivityLog,Alerts,useDiffLog,DEF} from "./Accounts";
+import {Customers,Expenses,Reports,Settings,ActivityLog,Alerts,RecentActivity,DEF} from "./Accounts";
 type Unit="sqft"|"rft"|"pc";
 type P={id:string;name:string;cat:string;series:string;glass:string;finish:string;unit:Unit;rate:number;minArea:number;desc:string;recipe?:string};
 type L={pid:string;name:string;spec:string;unit:Unit;minArea:number;rate:number;ov:boolean;w:number;h:number;qty:number;add:string[];custom?:boolean;uom?:string};
@@ -91,15 +94,14 @@ const Fld=({l,children}:{l:string;children:React.ReactNode})=><div><label>{l}</l
 export default function App(){
  const[tab,setTab]=useState("dash");
  const[P,setP]=useCloud<P>("products",SEED);const[E,setE]=useCloud<En>("enquiries",ENQ);
- const[Q,setQ]=useCloud<Q>("quotes",SQ);const[O,setO]=useCloud<Or>("orders",SO);const[S,setS]=useCloudDoc<any>("business",DEF);const[A,setA]=useLS<any[]>("ng2_act",[]);const log=(m:string)=>setA(a=>[{t:new Date().toLocaleString("en-IN"),m},...a].slice(0,200));
- useDiffLog("Product",P,x=>x.name,log);useDiffLog("Quotation",Q,x=>x.no+" ("+x.name+") "+x.status+" v"+x.ver,log);useDiffLog("Order",O,x=>x.no+" stage "+STAGES[x.stage]+", "+x.pay.length+" payment(s)",log);useDiffLog("Enquiry",E,x=>x.name+" – "+x.status,log);
+ const[Q,setQ]=useCloud<Q>("quotes",SQ);const[O,setO]=useCloud<Or>("orders",SO);const[S,setS]=useCloudDoc<any>("company",DEF);
  const[ed,setEd]=useState<P|null>(null);const[dq,setDq]=useState<Q|null>(null);const[view,setView]=useState<Q|null>(null);
  const[ne,setNe]=useState<En|null>(null);const[pm,setPm]=useState<{id:string;amt:string;mode:string;note:string}|null>(null);const[fc,setFc]=useState("All");const[RC]=useCloudDoc<any>("recipe",RD);
  const nxt=()=>{const n=Q.filter(q=>q.no.startsWith("NGA/")).map(q=>+(q.no.split("/").pop()||0));return "NGA/"+fy(new Date())+"/"+(Math.max(+(S.qstart||138)-1,...n)+1)};
  const newQ=(e?:En):Q=>({id:uid(),no:nxt(),date:today(),name:e?.name||"",phone:e?.phone||"",email:"",addr:"",site:"",dim:"in",lines:[],disc:0,valid:15,status:"Draft",ver:1});
  const collected=O.reduce((s,o)=>s+o.pay.reduce((a,p)=>a+p.amt,0),0),ordTotal=O.reduce((s,o)=>s+o.total,0);
  const nav=(t:string)=>{setTab(t);setView(null);setDq(null)};
- const GR:[string,string,string,[string,string][]][]=[["dash","Dashboard","▦",[]],["sales","Sales","✉",[["enq","Enquiries"],["visit","Site visits"],["quo","Quotations"],["cus","Customers"]]],["work","Orders & Production","◈",[["ord","Orders & payments"],["pro","Production board"],["bar","Bar cutting"]]],["cat","Products & Costing","◫",[["prod","Products"],["cost","Costing"]]],["acc","Accounts","₹",[["exp","Expenses"],["rep","Reports"]]],["adm","Settings","☰",[["set","Settings"],["act","Activity log"]]]];
+ const GR:[string,string,string,[string,string][]][]=[["dash","Dashboard","▦",[]],["sales","Sales","✉",[["enq","Enquiries"],["visit","Site visits"],["quo","Quotations"],["cus","Customers"]]],["work","Orders & Production","◈",[["ord","Orders & payments"],["pro","Production board"],["bar","Bar cutting"]]],["cat","Products & Costing","◫",[["prod","Products"],["rates","Rate sheet"],["recipes","Recipes"],["cost","Costing"]]],["acc","Accounts","₹",[["exp","Expenses"],["rep","Reports"]]],["adm","Settings","☰",[["set","Settings"],["act","Activity log"]]]];
  const grp=GR.find(g=>g[0]===tab||g[3].some(x=>x[0]===tab));
  return<><div className="side"><div className="brand"><div className="logo">NG</div><div><b>National Glass</b><small>&amp; Aluminium</small></div></div>
  {GR.map(g=><button key={g[0]} className={grp===g?"on":""} onClick={()=>nav(g[3].length?g[3][0][0]:g[0])}><span className="i">{g[2]}</span>{g[1]}</button>)}
@@ -110,7 +112,7 @@ export default function App(){
  {tab==="dash"&&<><div className="hero"><div><div className="eyebrow">Welcome back</div><h1>Business at a glance</h1><p>{O.length} active orders · {Q.filter(q=>q.status==="Sent").length} quotes awaiting reply · {inr(ordTotal-collected)} to collect</p></div><button className="btn w" onClick={()=>{setDq(newQ());setTab("quo")}}>+ New quotation</button></div>
  <div className="grid">{([["Open enquiries",E.filter(e=>e.status!=="Converted"&&e.status!=="Lost").length,"✉","#2b7bb9"],["Quotations",Q.length,"❐","#7c5cd6"],["Order value",inr(ordTotal),"◈","#0f9d8a"],["Collected",inr(collected),"✓","#2f9e44"],["Outstanding",inr(ordTotal-collected),"◔","#e8590c"]] as [string,any,string,string][]).map(([a,b,i,c])=><div className="stat" key={a} style={{"--c":c} as any}><span className="ic">{i}</span><small>{a}</small><b>{b}</b></div>)}</div>
  <div className="two"><div className="card"><h3>Production pipeline</h3>{STAGES.map((s,i)=>{const n=O.filter(o=>o.stage===i).length;return<div className="bar" key={s}><span>{s}</span><i><u style={{width:n*100/Math.max(1,O.length)+"%"}}/></i><em>{n}</em></div>})}</div>
- <div className="card"><h3>Recent quotations</h3>{[...Q].reverse().slice(0,5).map(q=><div className="li" key={q.id}><div><b>{q.name}</b><small>{q.no} · {q.date}</small></div><div style={{textAlign:"right"}}><b>{inr(tot(q).total)}</b><small>{q.status}</small></div></div>)}</div></div><Alerts O={O} Q={Q} S={S}/></>}
+ <div className="card"><h3>Recent quotations</h3>{[...Q].reverse().slice(0,5).map(q=><div className="li" key={q.id}><div><b>{q.name}</b><small>{q.no} · {q.date}</small></div><div style={{textAlign:"right"}}><b>{inr(tot(q).total)}</b><small>{q.status}</small></div></div>)}</div></div><Alerts O={O} Q={Q} S={S}/><RecentActivity go={()=>setTab("act")}/></>}
 
  {tab==="enq"&&<><h1>Enquiries</h1><div className="row"><button className="btn" onClick={()=>setNe({id:uid(),name:"",phone:"",src:"Walk-in",req:"",status:"New",date:today()})}>+ New enquiry</button></div>
  {ne&&<div className="card"><div className="f">
@@ -124,7 +126,7 @@ export default function App(){
  <td><select className={"sel s"+e.status.split(" ")[1]||e.status} value={e.status} onChange={x=>setE(E.map(i=>i.id===e.id?{...i,status:x.target.value}:i))}>{["New","Site visit","Quoted","Converted","Lost"].map(s=><option key={s}>{s}</option>)}</select></td>
  <td><button className="btn s" onClick={()=>{setDq(newQ(e));setE(E.map(i=>i.id===e.id?{...i,status:"Quoted"}:i));setTab("quo")}}>Make quote</button> <button className="btn s r" onClick={()=>setE(E.filter(i=>i.id!==e.id))}>Delete</button></td></tr>)}</tbody></table></div></>}
 
- {tab==="prod"&&<><h1>Product &amp; rate master</h1><div className="row"><button className="btn" onClick={()=>setEd({id:uid(),name:"",cat:"Windows",series:"",glass:"",finish:"",unit:"sqft",rate:0,minArea:0,desc:""})}>+ Add product</button></div>
+ {tab==="prod"&&<><h1>Product &amp; rate master</h1>{P.some(p=>!p.rate)&&<div className="card" style={{padding:14,display:"flex",gap:12,alignItems:"center"}}><span>{P.filter(p=>!p.rate).length} of {P.length} products have no rate yet.</span><div className="sp"/><button className="btn s" onClick={()=>setTab("rates")}>Open rate sheet</button></div>}<div className="row"><button className="btn" onClick={()=>setEd({id:uid(),name:"",cat:"Windows",series:"",glass:"",finish:"",unit:"sqft",rate:0,minArea:0,desc:""})}>+ Add product</button></div>
  {ed&&<div className="card"><div className="f">
  <Fld l="Name"><input value={ed.name} onChange={x=>setEd({...ed,name:x.target.value})}/></Fld>
  <Fld l="Category"><select value={ed.cat} onChange={x=>setEd({...ed,cat:x.target.value})}>{["Windows","Doors","Partitions","Interiors","Profiles","Glass"].map(s=><option key={s}>{s}</option>)}</select></Fld>
@@ -141,17 +143,18 @@ export default function App(){
  <div className="price">{p.rate>0?<b>{inr(p.rate)}</b>:<b style={{color:"#b3382c",fontSize:20}}>Rate not set</b>}<small> / {p.unit==="sqft"?"sq ft":p.unit==="rft"?"running ft":"piece"}{p.minArea>0?" · min "+p.minArea+" sq ft":""}</small></div>
  <div className="row" style={{margin:0}}><button className="btn s g" onClick={()=>setEd(p)}>Edit</button><button className="btn s r" onClick={()=>confirm("Delete "+p.name+"? Old quotes keep their saved rates.")&&setP(P.filter(i=>i.id!==p.id))}>Delete</button></div></div></div>)}</div></>}
 
- {tab==="cus"&&<Customers Q={Q} O={O} S={S} tot={tot}/>}{tab==="exp"&&<Expenses/>}{tab==="rep"&&<Reports Q={Q} O={O} E={E} tot={tot}/>}{tab==="act"&&<ActivityLog A={A}/>}{tab==="set"&&<Settings S={S} setS={setS}/>}
+ {tab==="cus"&&<Customers Q={Q} O={O} S={S} tot={tot}/>}{tab==="exp"&&<Expenses/>}{tab==="rep"&&<Reports Q={Q} O={O} E={E} tot={tot}/>}{tab==="act"&&<ActivityLog/>}{tab==="set"&&<Settings S={S} setS={setS}/>}
  {tab==="visit"&&<SiteVisit P={P} S={S} onQuote={(v:any)=>{const f=v.unit==="ft"?12:v.unit==="mm"?1/25.4:1,qq=newQ();setDq({...qq,name:v.name,phone:v.phone,site:v.site,dim:"in",lines:v.rows.filter((r:any)=>r.pid&&r.w>0&&r.h>0).map((r:any)=>ln(P.find(x=>x.id===r.pid)!,Math.round(r.w*f*10)/10,Math.round(r.h*f*10)/10,r.q,v.inst?["Installation"]:[]))});setTab("quo")}}/>}
  {tab==="pro"&&<Production O={O} setO={setO} S={S} P={P} go={setTab}/>}
  {tab==="bar"&&<BarCutting/>}
+ {tab==="rates"&&<RateSheet P={P} setP={setP}/>}{tab==="recipes"&&<Recipes P={P} setP={setP}/>}
  {tab==="cost"&&<Costing onSave={(p:any)=>{setP(a=>[...a.filter(x=>x.id!==p.id),p]);setTab("prod")}}/>}
 
  {tab==="quo"&&!dq&&!view&&<><h1>Quotations</h1><div className="row"><button className="btn" onClick={()=>setDq(newQ())}>+ New quotation</button></div>
  <div className="card"><table><thead><tr><th>No.</th><th>Customer</th><th>Date</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>
  {Q.map(q=><tr key={q.id}><td>{q.no} <span className="tag">v{q.ver}</span></td><td>{q.name}</td><td>{q.date}</td><td>{inr(tot(q).total)}</td>
  <td><select className={"sel s"+q.status} value={q.status} onChange={x=>setQ(Q.map(i=>i.id===q.id?{...i,status:x.target.value}:i))}>{["Draft","Sent","Accepted","Rejected"].map(s=><option key={s}>{s}</option>)}</select></td>
- <td><button className="btn s g" onClick={()=>setView(q)}>View / Print</button> <button className="btn s g" onClick={()=>setDq(q)}>Edit (new version)</button> {q.status==="Accepted"&&!O.some(o=>o.no===oNo(q.no))&&<button className="btn s" onClick={()=>{setO([...O,{id:uid(),no:oNo(q.no),name:q.name,total:tot(q).total,stage:0,pay:[],lines:q.lines.filter(l=>!l.custom),ist:q.lines.filter(l=>!l.custom).map(()=>0),dim:q.dim,site:q.site,phone:q.phone,addr:q.addr}]);setTab("ord")}}>Convert to order</button>} <button className="btn s r" onClick={()=>setQ(Q.filter(i=>i.id!==q.id))}>Delete</button></td></tr>)}</tbody></table>{!Q.length&&<p className="spec">No quotations yet.</p>}</div></>}
+ <td><button className="btn s g" onClick={()=>setView(q)}>View / Print</button> <button className="btn s g" onClick={()=>setDq(q)}>Edit (new version)</button> <button className="btn s g" onClick={()=>setDq({...q,id:uid(),no:nxt(),date:today(),status:"Draft",ver:1})}>Duplicate</button> {q.status==="Accepted"&&!O.some(o=>o.no===oNo(q.no))&&<button className="btn s" onClick={()=>{setO([...O,{id:uid(),no:oNo(q.no),name:q.name,total:tot(q).total,stage:0,pay:[],lines:q.lines.filter(l=>!l.custom),ist:q.lines.filter(l=>!l.custom).map(()=>0),dim:q.dim,site:q.site,phone:q.phone,addr:q.addr}]);setTab("ord")}}>Convert to order</button>} <button className="btn s r" onClick={()=>setQ(Q.filter(i=>i.id!==q.id))}>Delete</button></td></tr>)}</tbody></table>{!Q.length&&<p className="spec">No quotations yet.</p>}</div></>}
 
  {tab==="quo"&&dq&&(()=>{const q=dq,t=tot(q),ex=Q.some(x=>x.id===q.id),set=(k:string,v:any)=>setDq({...q,[k]:v}),upL=(i:number,p:Partial<L>)=>set("lines",q.lines.map((l,j)=>j===i?{...l,...p}:l));
  const pick=(i:number,id:string)=>{const p=P.find(x=>x.id===id);if(p)upL(i,{pid:p.id,name:p.name,spec:specOf(p),unit:p.unit,minArea:p.minArea,rate:p.rate,ov:false})};
@@ -202,7 +205,7 @@ export default function App(){
  rows.forEach((r,i)=>r.no=i+1);const pad=[...rows];while(pad.length<8)pad.push({blank:1});
  const terms=(q.terms??TL(S.terms)).filter((x:string)=>x.trim()),w=wd(Math.round(t.total)),words=w.charAt(0)+w.slice(1).toLowerCase()+" only.";
  const msg="Dear "+q.name+",\n\nPlease find quotation "+q.no+" for "+inr(t.total)+".\n\n– "+S.name;
- return<><div className="row noprint"><button className="btn g" onClick={()=>setView(null)}>← Back</button><div className="sp"/><button className="btn" onClick={()=>window.print()}>Download PDF / Print</button><a className="btn g" style={{textDecoration:"none"}} target="_blank" href={"https://wa.me/91"+q.phone.replace(/\D/g,"")+"?text="+encodeURIComponent(msg)}>WhatsApp</a>{q.email&&<a className="btn g" style={{textDecoration:"none"}} href={"mailto:"+q.email+"?subject="+encodeURIComponent("Quotation "+q.no+" – "+S.name)+"&body="+encodeURIComponent(msg)}>Email</a>}</div>
+ return<><div className="row noprint"><button className="btn g" onClick={()=>setView(null)}>← Back</button><div className="sp"/><button className="btn" onClick={()=>{logEvent("printed","quotation "+q.no,"share");window.print()}}>Download PDF / Print</button><a className="btn g" style={{textDecoration:"none"}} target="_blank" onClick={()=>logEvent("shared","quotation "+q.no+" on WhatsApp","share")} href={"https://wa.me/91"+q.phone.replace(/\D/g,"")+"?text="+encodeURIComponent(msg)}>WhatsApp</a>{q.email&&<a className="btn g" style={{textDecoration:"none"}} onClick={()=>logEvent("shared","quotation "+q.no+" by email","share")} href={"mailto:"+q.email+"?subject="+encodeURIComponent("Quotation "+q.no+" – "+S.name)+"&body="+encodeURIComponent(msg)}>Email</a>}</div>
  <div className="nq">{S.headImg?<img className="nq-img" alt="" src={S.headImg}/>:<><div className="nq-hd"><div className="br"><b>N</b>ATIONAL<small>GLASS &amp; ALUMINIUM · {S.tagline}</small></div><p><b>PROJECTS UNDERTAKEN:</b> {S.projects}</p></div><div className="nq-ad">📍 {S.addr}</div></>}
  <div className="nq-top"><span className="r">QUOTATION</span><span style={{textAlign:"right"}}>Q NO. : <span className="r">{q.no}</span><br/><span className="d">DATE : {q.date.split("-").reverse().join("-")}</span></span></div>
  <div className="nq-to">To,<br/>{q.name}.<br/>{q.addr}<br/>Dear sir,<div style={{fontSize:16,margin:"4px 0 2px"}}>{q.subject??"We are pleased to submit our best quotation for ;"}</div></div>

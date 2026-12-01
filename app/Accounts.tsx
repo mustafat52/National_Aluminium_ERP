@@ -6,7 +6,7 @@ const inr=(n:number)=>"₹"+Math.round(n).toLocaleString("en-IN");const uid=()=>
 const wa=(ph:string,t:string)=>"https://wa.me/91"+(ph||"").replace(/\D/g,"")+"?text="+encodeURIComponent(t);
 const dl=(n:string,t:string)=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"text/csv"}));a.download=n;a.click()};
 const sum=(a:any[],f:(x:any)=>number)=>a.reduce((s,x)=>s+f(x),0);const paidOf=(o:any)=>sum(o.pay,p=>p.amt);
-export const DEF={name:"National Glass & Aluminium",tagline:"Complete Architectural & Interior Solutions",projects:"Glass trading · Aluminium UPVC, M.S & S.S Fabrications · Commercial Furniture · False Ceilings · Automated Rolling Shutters · Sliding Gates · Window Blinds",addr:"Factory : Plot No. 88, Fox Sagar Road, Phase 1, IDA Jeedimetla, Hyd - 500 055",phone:"+91 94907 55407, +91 89786 47252, +91 81436 60652, +91 96409 42352",email:"nationalglass52@gmail.com",gstin:"36ATSPS3503R1ZS",msme:"UDYAM-TS-02-0066746",role:"PROPRIETOR",closing:"WAITING FOR YOUR VALUED ORDER",margin:25,qstart:138,bank:"",terms:"TAXES : GST @ 18% EXTRA.\nTransport : EXTRA\nPayment : 50% Advance, Balance 50% On completion of work.",sign:"",headImg:"",footImg:""};
+export const DEF={name:"National Glass & Aluminium",tagline:"Complete Architectural & Interior Solutions",projects:"Glass trading · Aluminium UPVC, M.S & S.S Fabrications · Commercial Furniture · False Ceilings · Automated Rolling Shutters · Sliding Gates · Window Blinds",addr:"Factory : Plot No. 88, Fox Sagar Road, Phase 1, IDA Jeedimetla, Hyd - 500 055",phone:"+91 94907 55407, +91 89786 47252, +91 81436 60652, +91 96409 42352",email:"nationalglass52@gmail.com",gstin:"36ATSPS3503R1ZS",msme:"UDYAM-TS-02-0066746",role:"PROPRIETOR",closing:"WAITING FOR YOUR VALUED ORDER",margin:25,qstart:138,bank:"",terms:"TAXES : GST @ 18% EXTRA.\nTransport : EXTRA\nPayment : 50% Advance, Balance 50% On completion of work.",sign:"/letterhead/sign.png",headImg:"/letterhead/header.png",footImg:"/letterhead/footer.png"};
 const XS=[{id:"x1",date:"2026-10-05",cat:"Raw material",vendor:"Jindal Aluminium",desc:"uPVC profiles, 40 bars",amt:84000,paid:true},{id:"x2",date:"2026-10-12",cat:"Hardware",vendor:"Hettich Hardware",desc:"Locks, bearings, rubber",amt:18500,paid:false},{id:"x3",date:"2026-10-18",cat:"Glass",vendor:"Saint Glass Traders",desc:"5mm & 6mm toughened",amt:32000,paid:false},{id:"x4",date:"2026-10-22",cat:"Transport",vendor:"Local Transport",desc:"Delivery tempo",amt:3500,paid:true},{id:"x5",date:"2026-10-31",cat:"Wages",vendor:"Site installers",desc:"Installation labour",amt:24000,paid:true},{id:"x6",date:"2026-11-01",cat:"Rent",vendor:"Workshop landlord",desc:"November rent",amt:35000,paid:true}];
 const CATS=["Raw material","Hardware","Glass","Transport","Wages","Rent","Utilities","Other"];
 function useLS<T>(k:string,d:T):[T,Dispatch<SetStateAction<T>>]{const[v,s]=useState<T>(d);const[ok,setOk]=useState(false);
@@ -62,10 +62,30 @@ export function Alerts({O,Q,S}:any){
  {!due.length&&!fu.length&&<p className="spec">All clear.</p>}</div>;
 }
 
-export function ActivityLog({A}:any){
- const[R,setR]=useState<any[]|null>(null);
- useEffect(()=>{if(!sb)return;const f=()=>sb!.from("activity").select("at,who,tbl,action,label").order("at",{ascending:false}).limit(200).then(({data}:any)=>setR((data||[]).map((x:any)=>({t:new Date(x.at).toLocaleString("en-IN"),m:`${x.who} ${x.action==="insert"?"added":x.action==="update"?"updated":"deleted"} ${String(x.tbl).replace(/s$/,"")}: ${x.label}`}))));f();const i=setInterval(f,15000);return()=>clearInterval(i)},[]);
- const L=R??A;return<><h1>Activity log</h1><div className="card"><table><thead><tr><th>When</th><th>What happened</th></tr></thead><tbody>{L.map((a:any,i:number)=><tr key={i}><td style={{whiteSpace:"nowrap"}}>{a.t}</td><td>{a.m}</td></tr>)}</tbody></table>{!L.length&&<p className="spec">Changes appear here automatically.</p>}</div></>}
+const CAT:Record<string,string>={products:"Products",enquiries:"Enquiries",quotes:"Quotations",orders:"Orders & payments",expenses:"Expenses",site_visits:"Site visits",offcuts:"Bar cutting",recipes:"Recipes",settings:"Settings",session:"Sign in / out",share:"Printing & sharing"};
+export function useActivity(){
+ const[R,setR]=useState<any[]>([]);
+ useEffect(()=>{const f=async()=>{if(sb){const{data}=await sb.from("activity").select("id,at,who,tbl,action,label").order("at",{ascending:false}).limit(500);setR(data||[])}else{try{setR(JSON.parse(localStorage.getItem("ng4_activity")||"[]"))}catch{}}};
+  f();const i=setInterval(f,15000);window.addEventListener("ngact",f);return()=>{clearInterval(i);window.removeEventListener("ngact",f)}},[]);
+ return R;
+}
+const dayLabel=(d:Date)=>{const t=new Date();t.setHours(0,0,0,0);const x=new Date(d);x.setHours(0,0,0,0);const n=Math.round((+t-+x)/864e5);return n===0?"Today":n===1?"Yesterday":x.toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"short"})};
+const dot=(a:string)=>a==="added"?"#2f9e44":a==="deleted"?"#c0392b":a==="updated"?"#2b7bb9":"#94a3ab";
+const Ev=({x}:any)=><div className="ev"><i style={{background:dot(x.action)}}/><div className="et"><b>{x.who}</b> {x.action} {x.label}<small>{CAT[x.tbl]||x.tbl}</small></div><span>{new Date(x.at).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"})}</span></div>;
+export function ActivityLog(){
+ const R=useActivity();const[who,setWho]=useState("All"),[cat,setCat]=useState("All"),[q,setQ]=useState("");
+ const people=Array.from(new Set(R.map((x:any)=>x.who))).filter(Boolean) as string[];
+ const L=R.filter((x:any)=>(who==="All"||x.who===who)&&(cat==="All"||x.tbl===cat)&&(!q||(x.who+" "+x.action+" "+x.label+" "+(CAT[x.tbl]||"")).toLowerCase().includes(q.toLowerCase())));
+ const tod=R.filter((x:any)=>dayLabel(new Date(x.at))==="Today"),groups:[string,any[]][]=[];
+ L.forEach((x:any)=>{const d=dayLabel(new Date(x.at)),g=groups[groups.length-1];if(g&&g[0]===d)g[1].push(x);else groups.push([d,[x]])});
+ return<><h1>Activity log</h1><div className="grid">{([["Actions today",tod.length,"#2b7bb9"],["People active today",new Set(tod.map((x:any)=>x.who)).size,"#1f7a85"],["Total recorded",R.length,"#94a3ab"]] as any[]).map(([a,b,c])=><div className="stat" key={a} style={{"--c":c} as any}><small>{a}</small><b>{b}</b></div>)}</div>
+ <div className="card"><div className="f"><div><label>Person</label><select value={who} onChange={e=>setWho(e.target.value)}><option>All</option>{people.map(p=><option key={p}>{p}</option>)}</select></div>
+ <div><label>Area</label><select value={cat} onChange={e=>setCat(e.target.value)}><option value="All">All</option>{Object.entries(CAT).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></div>
+ <div><label>Search</label><input value={q} placeholder="Name, quotation number…" onChange={e=>setQ(e.target.value)}/></div></div>
+ {groups.map(([d,items])=><div key={d}><div className="dh">{d}</div>{items.map((x:any,i:number)=><Ev key={x.id||i} x={x}/>)}</div>)}
+ {!L.length&&<p className="spec">Nothing recorded yet. Every action in the system, with the person's name, will appear here.</p>}</div></>;
+}
+export function RecentActivity({go}:any){const R=useActivity().slice(0,6);return<div className="card"><div className="row"><h3 style={{margin:0}}>Recent activity</h3><div className="sp"/><button className="btn s g" onClick={go}>See all</button></div>{R.map((x:any,i:number)=><Ev key={x.id||i} x={x}/>)}{!R.length&&<p className="spec">Actions by your team appear here.</p>}</div>}
 
 export function Settings({S,setS}:any){
  const F=[["name","Business name"],["tagline","Tagline"],["addr","Factory / address line"],["phone","Phone numbers"],["email","Email"],["gstin","GSTIN"],["msme","MSME / Udyam"],["role","Signatory title"],["closing","Closing line"],["margin","Target profit margin %"],["qstart","Next quotation number"],["bank","Bank details (optional)"]];
