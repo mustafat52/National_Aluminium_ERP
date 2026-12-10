@@ -26,5 +26,6 @@ insert into public.products(id,data) values
 ('p-24','{"id": "p-24", "name": "Glass doors frameless", "cat": "Doors", "series": "", "glass": "-", "finish": "-", "unit": "sqft", "rate": 0, "minArea": 0, "desc": "", "recipe": ""}'),
 ('p-25','{"id": "p-25", "name": "Glass doors with aluminium outer frame profile", "cat": "Doors", "series": "", "glass": "-", "finish": "-", "unit": "sqft", "rate": 0, "minArea": 0, "desc": "", "recipe": ""}'),
 ('p-26','{"id": "p-26", "name": "Kitchen profile shutter", "cat": "Interiors", "series": "", "glass": "-", "finish": "-", "unit": "sqft", "rate": 0, "minArea": 0, "desc": "", "recipe": ""}'),
-('p-27','{"id": "p-27", "name": "Stallion/slim series wardrobe sliding doors", "cat": "Interiors", "series": "Stallion", "glass": "-", "finish": "-", "unit": "sqft", "rate": 0, "minArea": 0, "desc": "", "recipe": ""}')
+('p-27','{"id": "p-27", "name": "Stallion/slim series wardrobe sliding doors", "cat": "Interiors", "series": "Stallion", "glass": "-", "finish": "-", "unit": "sqft", "rate": 0, "minArea": 0, "desc": "", "recipe": ""}'),
+('p-28','{"id": "p-28", "name": "Aluminium 2 track with grill, Y channel and toughened glass", "cat": "Windows", "series": "", "glass": "Toughened", "finish": "-", "unit": "sqft", "rate": 0, "minArea": 0, "desc": "", "recipe": "alu-2t-g"}')
 on conflict (id) do nothing;

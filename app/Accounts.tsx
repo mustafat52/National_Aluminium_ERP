@@ -1,4 +1,5 @@
 "use client";
+import Backup from "./Backup";
 import {useEffect,useRef,useState,Dispatch,SetStateAction} from "react";
 import {useCloud} from "./lib/useCloud";
 import {sb} from "./lib/supabase";
@@ -95,5 +96,5 @@ export function Settings({S,setS}:any){
  <label>Projects undertaken (quotation header text)</label><textarea rows={2} value={S.projects||""} onChange={e=>setS({...S,projects:e.target.value})}/><br/><br/>
  <label>Default terms (one per line)</label><textarea rows={4} value={S.terms||""} onChange={e=>setS({...S,terms:e.target.value})}/>
  <h3 style={{marginTop:20}}>Letterhead images (optional)</h3><p className="spec">Upload your own header, footer and signature to use your exact artwork on quotations. Each under 400 KB.</p><div className="f"><Img k="headImg" l="Header image"/><Img k="footImg" l="Footer image"/><Img k="sign" l="Signature"/></div>
- <p><button className="btn g" onClick={()=>setS(DEF)}>Reset to defaults</button></p></div></>;
+ <p><button className="btn g" onClick={()=>setS(DEF)}>Reset to defaults</button></p></div><Backup/></>;
 }

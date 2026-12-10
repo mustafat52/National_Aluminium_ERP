@@ -2,20 +2,29 @@
 import {useEffect,useState,Dispatch,SetStateAction} from "react";
 import {useCloud,useCloudDoc} from "./lib/useCloud";
 import {logEvent} from "./lib/activity";
-import Costing,{run,D as RD} from "./Costing";
-import BarCutting from "./BarCutting";
-import Production from "./Production";
-import RateSheet from "./RateSheet";
-import Recipes from "./Recipes";
-import SiteVisit from "./SiteVisit";
+import CostingX,{run,D as RD} from "./Costing";
+import BarCuttingX from "./BarCutting";
+import ProductionX from "./Production";
+import RateSheetX from "./RateSheet";
+import CostModelsX from "./CostModels";
+import {resolveModels,variantsOf,rateFor,refRate,PRODUCT_MODELS} from "./lib/costmodel";
+import RecipesX from "./Recipes";
+import SiteVisitX from "./SiteVisit";
+import JobPickerX from "./JobPicker";
+import SyncBadge from "./SyncBadge";
+import {sb} from "./lib/supabase";
 import {Customers,Expenses,Reports,Settings,ActivityLog,Alerts,RecentActivity,DEF} from "./Accounts";
+/** If a screen's file is missing, empty or has no default export, show which one instead of crashing the whole app. */
+const need=(n:string,c:any):any=>c||(()=><div className="card" style={{borderLeft:"4px solid #c0392b"}}><b>Missing file or export: {n}</b><div className="spec">The file for “{n}” (app/{n}.tsx) is missing, empty, or has no default export. Copy it again from the latest delivery, save, then stop and restart the dev server.</div></div>);
+const Costing=need("Costing",CostingX),BarCutting=need("BarCutting",BarCuttingX),Production=need("Production",ProductionX),RateSheet=need("RateSheet",RateSheetX),CostModels=need("CostModels",CostModelsX),Recipes=need("Recipes",RecipesX),SiteVisit=need("SiteVisit",SiteVisitX),JobPicker=need("JobPicker",JobPickerX);
 type Unit="sqft"|"rft"|"pc";
 type P={id:string;name:string;cat:string;series:string;glass:string;finish:string;unit:Unit;rate:number;minArea:number;desc:string;recipe?:string};
-type L={pid:string;name:string;spec:string;unit:Unit;minArea:number;rate:number;ov:boolean;w:number;h:number;qty:number;add:string[];custom?:boolean;uom?:string};
-type Q={id:string;no:string;date:string;name:string;phone:string;email:string;addr:string;site:string;dim:"in"|"mm";lines:L[];disc:number;valid:number;status:string;ver:number;subject?:string;terms?:string[];note?:string;gst?:boolean;gstRate?:number;gstType?:string};
+type L={pid:string;name:string;spec:string;unit:Unit;minArea:number;rate:number;ov:boolean;w:number;h:number;qty:number;add:string[];custom?:boolean;uom?:string;mv?:string};
+type Q={enq?:string;id:string;no:string;date:string;name:string;phone:string;email:string;addr:string;site:string;dim:"in"|"mm";lines:L[];disc:number;valid:number;status:string;ver:number;subject?:string;terms?:string[];note?:string;gst?:boolean;gstRate?:number;gstType?:string};
 type En={id:string;name:string;phone:string;src:string;req:string;status:string;date:string};
 type Pay={amt:number;date:string;mode:string;note:string};
 type Or={id:string;no:string;name:string;total:number;stage:number;pay:Pay[];lines?:L[];ist?:number[];dim?:"in"|"mm";site?:string;phone?:string;addr?:string};
+const P28:P={"id":"p-28","name":"Aluminium 2 track with grill, Y channel and toughened glass","cat":"Windows","series":"","glass":"Toughened","finish":"-","unit":"sqft","rate":0,"minArea":0,"desc":"","recipe":"alu-2t-g"};
 const SEED:P[]=[{"id": "p-01", "name": "Glass sheet cutting", "cat": "Glass", "series": "", "glass": "-", "finish": "-", "unit": "sqft", "rate": 0, "minArea": 0, "desc": "", "recipe": ""},
 {"id": "p-02", "name": "Normal 2 track 2 shutter sliding window", "cat": "Windows", "series": "", "glass": "-", "finish": "-", "unit": "sqft", "rate": 0, "minArea": 0, "desc": "", "recipe": "alu-2t"},
 {"id": "p-03", "name": "Normal 2 track 2 shutter sliding with outside fixed flymesh window", "cat": "Windows", "series": "", "glass": "-", "finish": "-", "unit": "sqft", "rate": 0, "minArea": 0, "desc": "", "recipe": "alu-2t-fm"},
@@ -79,8 +88,8 @@ const specOf=(p:P)=>[p.series,p.glass,p.finish].filter(x=>x&&x!=="-").join(" · 
 const ln=(p:P,w:number,h:number,qty:number,add:string[]=[],rate?:number):L=>({pid:p.id,name:p.name,spec:specOf(p),unit:p.unit,minArea:p.minArea,rate:rate??p.rate,ov:false,w,h,qty,add});
 const SQ:Q[]=[
 {id:"q1",no:"Q-1001",date:"2026-10-28",name:"Meera Iyer",phone:"98765 43210",email:"meera@example.com",addr:"Plot 42, Jubilee Hills, Hyderabad",site:"3BHK Apartment",dim:"in",lines:[ln(SEED[1],60,48,4,["Mesh"],520),ln(SEED[15],36,48,2,[],780),ln(SEED[22],48,60,1,[],410)],disc:5,valid:15,status:"Accepted",ver:2},
-{id:"q2",no:"Q-1002",date:"2026-11-01",name:"Anita Sharma",phone:"99890 44556",email:"anita@example.com",addr:"Madhapur, Hyderabad",site:"Office fit-out",dim:"in",lines:[ln(SEED[22],120,96,1,[],640),ln(SEED[11],48,48,3,[],1150)],disc:0,valid:15,status:"Sent",ver:1},
-{id:"q3",no:"Q-1003",date:"2026-11-03",name:"Suresh Constructions",phone:"90000 77880",email:"",addr:"Gachibowli, Hyderabad",site:"Villa project",dim:"in",lines:[ln(SEED[11],48,60,24,["Installation"],1150)],disc:8,valid:15,status:"Draft",ver:1}];
+{enq:"e2",id:"q2",no:"Q-1002",date:"2026-11-01",name:"Anita Sharma",phone:"99890 44556",email:"anita@example.com",addr:"Madhapur, Hyderabad",site:"Office fit-out",dim:"in",lines:[ln(SEED[22],120,96,1,[],640),ln(SEED[11],48,48,3,[],1150)],disc:0,valid:15,status:"Sent",ver:1},
+{enq:"e3",id:"q3",no:"Q-1003",date:"2026-11-03",name:"Suresh Constructions",phone:"90000 77880",email:"",addr:"Gachibowli, Hyderabad",site:"Villa project",dim:"in",lines:[ln(SEED[11],48,60,24,["Installation"],1150)],disc:8,valid:15,status:"Draft",ver:1}];
 const SO:Or[]=[{id:"o1",no:"O-1001",name:"Meera Iyer",total:tot(SQ[0]).total,stage:3,pay:[{amt:60000,date:"2026-10-30",mode:"UPI",note:"Advance 50%"}],lines:SQ[0].lines,ist:[4,3,5],dim:"in",site:"3BHK Apartment",phone:"98765 43210",addr:"Plot 42, Jubilee Hills, Hyderabad"}];
 const Win=({n}:{n:string})=>{const k=/sliding/i.test(n)?(/3[- ]track/i.test(n)?3:2):/casement/i.test(n)?"c":/double|dgu/i.test(n)?"d":/partition/i.test(n)?"p":/wardrobe/i.test(n)?"w":"f";
 return<svg viewBox="0 0 120 90" className="win"><defs><linearGradient id="gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#e4f5ff"/><stop offset="1" stopColor="#7fb8e6"/></linearGradient></defs>
@@ -96,37 +105,74 @@ export default function App(){
  const[P,setP]=useCloud<P>("products",SEED);const[E,setE]=useCloud<En>("enquiries",ENQ);
  const[Q,setQ]=useCloud<Q>("quotes",SQ);const[O,setO]=useCloud<Or>("orders",SO);const[S,setS]=useCloudDoc<any>("company",DEF);
  const[ed,setEd]=useState<P|null>(null);const[dq,setDq]=useState<Q|null>(null);const[view,setView]=useState<Q|null>(null);
- const[ne,setNe]=useState<En|null>(null);const[pm,setPm]=useState<{id:string;amt:string;mode:string;note:string}|null>(null);const[fc,setFc]=useState("All");const[RC]=useCloudDoc<any>("recipe",RD);
+ const[ne,setNe]=useState<En|null>(null);const[pm,setPm]=useState<{id:string;amt:string;mode:string;note:string}|null>(null);const[fc,setFc]=useState("All");const[RC]=useCloudDoc<any>("recipe",RD);const[CM,setCM]=useCloudDoc<any>("costmodels",{ov:{}});const MOD=resolveModels(CM,RC,+(S.margin??25));const[cmSel,setCmSel]=useState("alu-2t");
+ const hasCalc=(p:P)=>!!PRODUCT_MODELS[p.id];
+ const Qc=Q.filter(q=>q.status!=="Estimate");
+ const lk=(q:Q)=>q.enq||(q.name?E.find(e=>e.name.trim().toLowerCase()===q.name.trim().toLowerCase())?.id:undefined);
+ const badRate=(q:Q)=>q.lines.some(l=>!l.custom&&!!l.pid&&l.w>0&&l.h>0&&!(l.rate>0));
+ const worked=(q:Q)=>q.status==="Accepted"&&O.some(o=>o.no===oNo(q.no)),Qs=Q.filter(worked);
+ const startWork=(q:Q)=>{setO([...O,{id:uid(),no:oNo(q.no),name:q.name,total:tot(q).total,stage:0,pay:[],lines:q.lines.filter(l=>!l.custom),ist:q.lines.filter(l=>!l.custom).map(()=>0),dim:q.dim,site:q.site,phone:q.phone,addr:q.addr}]);setTab("ord")};
+ const ES=["New","Site visit","Estimate","Converted","Lost"],enSt=(e:En)=>e.status==="Quoted"?"Estimate":e.status;
+ const[ef,setEf]=useState("All"),[oSel,setOSel]=useState("");
+ const qOf=(o:{no:string})=>Q.find(q=>oNo(q.no)===o.no)?.no||"";
+ const curO=O.find(o=>o.id===oSel)||O.find(o=>o.stage<10)||O[0];
+ const eNo=()=>{const n=Q.filter(q=>q.no.startsWith("EST-")).map(q=>+q.no.slice(4)||0);return "EST-"+(Math.max(1000,...n)+1)};
+ const estOf=(id:string)=>Q.find(q=>q.status==="Estimate"&&q.enq===id),quoOf=(id:string)=>Q.find(q=>q.enq===id&&q.status!=="Estimate");
+ const upsertQ=(nq:Q)=>setQ(a=>a.some(x=>x.id===nq.id)?a.map(x=>x.id===nq.id?nq:x):[...a,nq]);
+ const saveEst=(q:Q)=>{upsertQ(q);if(q.enq)setE(a=>a.map(e=>e.id===q.enq&&enSt(e)!=="Converted"?{...e,status:"Estimate"}:e));setDq(null)};
+ const toQuote=(q:Q)=>{if(badRate(q))return;upsertQ({...q,status:"Draft",no:nxt(),ver:1,date:today()});if(q.enq)setE(a=>a.map(e=>e.id===q.enq?{...e,status:"Converted"}:e));setDq(null);setTab("enq")};
+ const[hideNote,setHN]=useState(false);useEffect(()=>{try{setHN(localStorage.getItem("ng_hide_note")==="1")}catch{}},[]);
+ const setHideNote=(v:boolean)=>{setHN(v);try{localStorage.setItem("ng_hide_note",v?"1":"0")}catch{}};
+ useEffect(()=>{try{if(!sb&&P.length>0&&!P.some(p=>p.id==="p-28")&&localStorage.getItem("ng_p28")!=="1"){localStorage.setItem("ng_p28","1");setP(a=>[...a,P28])}}catch{}},[P.length]);
+ const rng=(m:any)=>{const r=refRate(m);return inr(r.rate)+" at "+r.h+"×"+r.w+" ft"};
+ const calcCard=(p:P)=>{const vs=variantsOf(p.id,MOD);const r=refRate(vs[0]);return<><b>{inr(r.rate)}</b><small> / sq ft at {r.h}×{r.w} ft</small>{!hideNote&&<div className="spec">From the cost calculator. Smaller windows cost more per sq ft, bigger ones less; the exact rate is worked out for the size you quote. <button className="btn s g" style={{padding:"1px 9px",marginLeft:4}} onClick={()=>setHideNote(true)}>Hide</button></div>}{vs.slice(1).map(v=><div className="spec" key={v.id}>{v.label}: <span style={{fontWeight:600,color:"#1d2a30"}}>{inr(refRate(v).rate)}</span> / sq ft at {refRate(v).h}×{refRate(v).w} ft</div>)}</>};
+ const fixL=(l:L,dim:"in"|"mm"):L=>{const pr=P.find(x=>x.id===l.pid);if(!pr||l.custom||l.ov)return l;const vs=variantsOf(pr.id,MOD);if(!vs.length)return l;const m=vs.find(v=>v.id===l.mv)||vs[0],f=dim==="mm"?1/25.4:1,r=(v:number)=>Math.ceil(v*f/3)*3/12;return{...l,mv:m.id,rate:rateFor(m,l.h>0?r(l.h):4,l.w>0?r(l.w):5)}};
  const nxt=()=>{const n=Q.filter(q=>q.no.startsWith("NGA/")).map(q=>+(q.no.split("/").pop()||0));return "NGA/"+fy(new Date())+"/"+(Math.max(+(S.qstart||138)-1,...n)+1)};
  const newQ=(e?:En):Q=>({id:uid(),no:nxt(),date:today(),name:e?.name||"",phone:e?.phone||"",email:"",addr:"",site:"",dim:"in",lines:[],disc:0,valid:15,status:"Draft",ver:1});
  const collected=O.reduce((s,o)=>s+o.pay.reduce((a,p)=>a+p.amt,0),0),ordTotal=O.reduce((s,o)=>s+o.total,0);
  const nav=(t:string)=>{setTab(t);setView(null);setDq(null)};
- const GR:[string,string,string,[string,string][]][]=[["dash","Dashboard","▦",[]],["sales","Sales","✉",[["enq","Enquiries"],["visit","Site visits"],["quo","Quotations"],["cus","Customers"]]],["work","Orders & Production","◈",[["ord","Orders & payments"],["pro","Production board"],["bar","Bar cutting"]]],["cat","Products & Costing","◫",[["prod","Products"],["rates","Rate sheet"],["recipes","Recipes"],["cost","Costing"]]],["acc","Accounts","₹",[["exp","Expenses"],["rep","Reports"]]],["adm","Settings","☰",[["set","Settings"],["act","Activity log"]]]];
+ const GR:[string,string,string,[string,string][]][]=[["dash","Dashboard","▦",[]],["enq","Enquiries","✉",[]],["visit","Site visits","◉",[]],["quo","Sales","❐",[]],["cus","Customers","☺",[]],["work","Orders & Production","◈",[["ord","Orders & payments"],["pro","Production board"],["bar","Bar cutting"]]],["cat","Products & Costing","◫",[["prod","Products"],["rates","Rate sheet"],["recipes","Recipes"],["cost","Costing"]]],["acc","Accounts","₹",[["exp","Expenses"],["rep","Reports"]]],["adm","Settings","☰",[["set","Settings"],["act","Activity log"]]]];
  const grp=GR.find(g=>g[0]===tab||g[3].some(x=>x[0]===tab));
  return<><div className="side"><div className="brand"><div className="logo">NG</div><div><b>National Glass</b><small>&amp; Aluminium</small></div></div>
  {GR.map(g=><button key={g[0]} className={grp===g?"on":""} onClick={()=>nav(g[3].length?g[3][0][0]:g[0])}><span className="i">{g[2]}</span>{g[1]}</button>)}
- <div className="sp"/><button onClick={()=>{if(confirm("Reset all demo data?")){localStorage.clear();location.reload()}}}>Reset demo</button></div>
+ <div className="sp"/><SyncBadge/>{process.env.NEXT_PUBLIC_SEED_DEMO==="1"&&<button onClick={()=>{if(confirm("Reset all demo data?")){localStorage.clear();location.reload()}}}>Reset demo</button>}</div>
  <div className={"main"+(tab==="visit"?"":" ro")}>
  {grp&&grp[3].length>1&&<div className="subtabs noprint">{grp[3].map(([k,n])=><button key={k} className={tab===k?"on":""} onClick={()=>nav(k)}>{n}</button>)}</div>}
 
- {tab==="dash"&&<><div className="hero"><div><div className="eyebrow">Welcome back</div><h1>Business at a glance</h1><p>{O.length} active orders · {Q.filter(q=>q.status==="Sent").length} quotes awaiting reply · {inr(ordTotal-collected)} to collect</p></div><button className="btn w" onClick={()=>{setDq(newQ());setTab("quo")}}>+ New quotation</button></div>
- <div className="grid">{([["Open enquiries",E.filter(e=>e.status!=="Converted"&&e.status!=="Lost").length,"✉","#2b7bb9"],["Quotations",Q.length,"❐","#7c5cd6"],["Order value",inr(ordTotal),"◈","#0f9d8a"],["Collected",inr(collected),"✓","#2f9e44"],["Outstanding",inr(ordTotal-collected),"◔","#e8590c"]] as [string,any,string,string][]).map(([a,b,i,c])=><div className="stat" key={a} style={{"--c":c} as any}><span className="ic">{i}</span><small>{a}</small><b>{b}</b></div>)}</div>
+ {tab==="dash"&&<><div className="hero"><div><div className="eyebrow">Welcome back</div><h1>Business at a glance</h1><p>{O.length} active orders · {Q.filter(q=>q.status==="Sent").length} quotes awaiting reply · {inr(ordTotal-collected)} to collect</p></div><button className="btn w" onClick={()=>{setDq({...newQ(),no:eNo(),status:"Estimate"});setTab("enq")}}>+ New estimate</button></div>
+ <div className="grid">{([["Open enquiries",E.filter(e=>e.status!=="Converted"&&e.status!=="Lost").length,"✉","#2b7bb9"],["Quotations",Qc.length,"❐","#7c5cd6"],["Order value",inr(ordTotal),"◈","#0f9d8a"],["Collected",inr(collected),"✓","#2f9e44"],["Outstanding",inr(ordTotal-collected),"◔","#e8590c"]] as [string,any,string,string][]).map(([a,b,i,c])=><div className="stat" key={a} style={{"--c":c} as any}><span className="ic">{i}</span><small>{a}</small><b>{b}</b></div>)}</div>
  <div className="two"><div className="card"><h3>Production pipeline</h3>{STAGES.map((s,i)=>{const n=O.filter(o=>o.stage===i).length;return<div className="bar" key={s}><span>{s}</span><i><u style={{width:n*100/Math.max(1,O.length)+"%"}}/></i><em>{n}</em></div>})}</div>
- <div className="card"><h3>Recent quotations</h3>{[...Q].reverse().slice(0,5).map(q=><div className="li" key={q.id}><div><b>{q.name}</b><small>{q.no} · {q.date}</small></div><div style={{textAlign:"right"}}><b>{inr(tot(q).total)}</b><small>{q.status}</small></div></div>)}</div></div><Alerts O={O} Q={Q} S={S}/><RecentActivity go={()=>setTab("act")}/></>}
+ <div className="card"><h3>Recent quotations</h3>{[...Qc].reverse().slice(0,5).map(q=><div className="li" key={q.id}><div><b>{q.name}</b><small>{q.no} · {q.date}</small></div><div style={{textAlign:"right"}}><b>{inr(tot(q).total)}</b><small>{q.status}</small></div></div>)}</div></div><Alerts O={O} Q={Q} S={S}/><RecentActivity go={()=>setTab("act")}/></>}
 
- {tab==="enq"&&<><h1>Enquiries</h1><div className="row"><button className="btn" onClick={()=>setNe({id:uid(),name:"",phone:"",src:"Walk-in",req:"",status:"New",date:today()})}>+ New enquiry</button></div>
+ {tab==="enq"&&!dq&&!view&&(()=>{
+ const SG=["New","Site visit","Estimate","Quotation draft","Quotation sent","Accepted","Lost"],rank:Record<string,number>={Rejected:0,Estimate:1,Draft:2,Sent:3,Accepted:4};
+ const qs=(q:Q)=>q.status==="Estimate"?"Estimate":q.status==="Draft"?"Quotation draft":q.status==="Sent"?"Quotation sent":q.status==="Accepted"?"Accepted":"Lost";
+ const moved=E.filter(e=>Q.some(q=>lk(q)===e.id&&worked(q))).length;
+ const items:{id:string;e?:En;q?:Q;date:string;name:string;phone:string;src:string;req:string;stage:string}[]=[
+  ...E.filter(e=>!Q.some(q=>lk(q)===e.id&&worked(q))).map(e=>{const q=Q.filter(x=>lk(x)===e.id&&!worked(x)).sort((a,b)=>rank[b.status]-rank[a.status])[0];
+   return{id:e.id,e,q,date:e.date,name:e.name,phone:e.phone,src:e.src,req:e.req,stage:q?qs(q):e.status==="Lost"?"Lost":e.status==="Site visit"?"Site visit":["Quoted","Converted","Estimate"].includes(e.status)?"Estimate":"New"}}),
+  ...Q.filter(q=>!lk(q)&&!worked(q)).map(q=>({id:q.id,q,date:q.date,name:q.name,phone:q.phone,src:"Direct",req:q.site||"",stage:qs(q)}))];
+ const del=(it:{e?:En;q?:Q})=>{if(it.q)setQ(Q.filter(i=>i.id!==it.q!.id));else if(it.e)setE(E.filter(i=>i.id!==it.e!.id))};
+ return<><h1>Enquiries</h1><p className="spec" style={{marginTop:-8}}>Enquiry → Site visit → Estimate → Quotation (draft, sent) → Accepted. When work starts (the quotation is converted to an order) it moves to the Sales page.</p>
+ <div className="row"><button className="btn" onClick={()=>setNe({id:uid(),name:"",phone:"",src:"Walk-in",req:"",status:"New",date:today()})}>+ New enquiry</button><button className="btn g" onClick={()=>setDq({...newQ(),no:eNo(),status:"Estimate"})}>+ New estimate</button></div>
  {ne&&<div className="card"><div className="f">
  <Fld l="Name"><input value={ne.name} onChange={x=>setNe({...ne,name:x.target.value})}/></Fld>
  <Fld l="Phone"><input value={ne.phone} onChange={x=>setNe({...ne,phone:x.target.value})}/></Fld>
  <Fld l="Source"><select value={ne.src} onChange={x=>setNe({...ne,src:x.target.value})}>{["Walk-in","WhatsApp","Call","Website","Referral"].map(s=><option key={s}>{s}</option>)}</select></Fld>
  <Fld l="Requirement"><input value={ne.req} onChange={x=>setNe({...ne,req:x.target.value})}/></Fld></div>
  <button className="btn" onClick={()=>{if(!ne.name)return;setE([ne,...E.filter(e=>e.id!==ne.id)]);setNe(null)}}>Save</button> <button className="btn g" onClick={()=>setNe(null)}>Cancel</button></div>}
- <div className="card"><table><thead><tr><th>Date</th><th>Customer</th><th>Source</th><th>Requirement</th><th>Status</th><th></th></tr></thead><tbody>
- {E.map(e=><tr key={e.id}><td>{e.date}</td><td>{e.name}<div className="spec">{e.phone}</div></td><td>{e.src}</td><td>{e.req}</td>
- <td><select className={"sel s"+e.status.split(" ")[1]||e.status} value={e.status} onChange={x=>setE(E.map(i=>i.id===e.id?{...i,status:x.target.value}:i))}>{["New","Site visit","Quoted","Converted","Lost"].map(s=><option key={s}>{s}</option>)}</select></td>
- <td><button className="btn s" onClick={()=>{setDq(newQ(e));setE(E.map(i=>i.id===e.id?{...i,status:"Quoted"}:i));setTab("quo")}}>Make quote</button> <button className="btn s r" onClick={()=>setE(E.filter(i=>i.id!==e.id))}>Delete</button></td></tr>)}</tbody></table></div></>}
-
- {tab==="prod"&&<><h1>Product &amp; rate master</h1>{P.some(p=>!p.rate)&&<div className="card" style={{padding:14,display:"flex",gap:12,alignItems:"center"}}><span>{P.filter(p=>!p.rate).length} of {P.length} products have no rate yet.</span><div className="sp"/><button className="btn s" onClick={()=>setTab("rates")}>Open rate sheet</button></div>}<div className="row"><button className="btn" onClick={()=>setEd({id:uid(),name:"",cat:"Windows",series:"",glass:"",finish:"",unit:"sqft",rate:0,minArea:0,desc:""})}>+ Add product</button></div>
+ <div className="row">{["All",...SG].map(s=><button key={s} className={"chip"+(ef===s?" on":"")} onClick={()=>setEf(s)}>{s} ({s==="All"?items.length:items.filter(it=>it.stage===s).length})</button>)}</div>
+ {moved>0&&<p className="spec">{moved} enquir{moved===1?"y has":"ies have"} moved to Sales (work started).</p>}
+ <div className="card"><table><thead><tr><th>Date</th><th>Customer</th><th>Source</th><th>Requirement</th><th>Stage</th><th>Estimate / quotation</th><th></th></tr></thead><tbody>
+ {items.filter(it=>ef==="All"||it.stage===ef).map(it=>{const{e,q}=it,isEst=q?.status==="Estimate";return<tr key={it.id}><td>{it.date}</td><td>{it.name||"–"}<div className="spec">{it.phone}</div></td><td>{it.src}</td><td>{it.req}</td>
+ <td>{q&&!isEst?<select className={"sel s"+q.status} value={q.status} onChange={x=>setQ(Q.map(i=>i.id===q.id?{...i,status:x.target.value}:i))}>{["Draft","Sent","Accepted","Rejected"].map(s=><option key={s}>{s}</option>)}</select>
+  :isEst?<span className="tag" style={{background:"#efe9fb",color:"#5b3fb0"}}>Estimate</span>
+  :e&&<select className={"sel s"+e.status.split(" ")[0]} value={e.status} onChange={x=>setE(E.map(i=>i.id===e.id?{...i,status:x.target.value}:i))}>{Array.from(new Set([e.status,"New","Site visit","Lost"])).map(s=><option key={s}>{s}</option>)}</select>}</td>
+ <td>{q?<>{q.no}{!isEst&&<> <span className="tag">v{q.ver}</span></>}<div className="spec">{inr(tot(q).total)}</div>{badRate(q)&&<div className="spec" style={{color:"#b3382c"}}>⚠ rate missing</div>}</>:<span className="spec">–</span>}</td>
+ <td>{!q&&e&&<button className="btn s" onClick={()=>setDq({...newQ(e),no:eNo(),status:"Estimate",enq:e.id})}>Make estimate</button>}
+ {q&&isEst&&<><button className="btn s g" onClick={()=>setDq(q)}>Edit estimate</button> <button className="btn s" disabled={!q.name||!q.lines.length||badRate(q)} title={badRate(q)?"Some items have no rate yet":""} onClick={()=>toQuote(q)}>Convert to quotation</button></>}
+ {q&&!isEst&&<><button className="btn s g" onClick={()=>setView(q)}>View / Print</button> <button className="btn s g" onClick={()=>setDq(q)}>Edit (new version)</button> <button className="btn s g" onClick={()=>setDq({...q,id:uid(),no:nxt(),date:today(),status:"Draft",ver:1})}>Duplicate</button>{q.status==="Accepted"&&<> <button className="btn s" onClick={()=>startWork(q)}>Start work</button></>}</>} <button className="btn s r" onClick={()=>del(it)}>Delete</button></td></tr>})}</tbody></table>{!items.length&&<p className="spec">Nothing in the pipeline. Add an enquiry to start.</p>}</div></>})()}
+ {tab==="prod"&&<><h1>Product &amp; rate master</h1>{hideNote&&<button className="btn s g" style={{marginBottom:12}} onClick={()=>setHideNote(false)}>Show price notes</button>}{P.some(p=>!p.rate&&!hasCalc(p))&&<div className="card" style={{padding:14,display:"flex",gap:12,alignItems:"center"}}><span>{P.filter(p=>!p.rate&&!hasCalc(p)).length} of {P.length} products have no rate yet.</span><div className="sp"/><button className="btn s" onClick={()=>setTab("rates")}>Open rate sheet</button></div>}<div className="row"><button className="btn" onClick={()=>setEd({id:uid(),name:"",cat:"Windows",series:"",glass:"",finish:"",unit:"sqft",rate:0,minArea:0,desc:""})}>+ Add product</button></div>
  {ed&&<div className="card"><div className="f">
  <Fld l="Name"><input value={ed.name} onChange={x=>setEd({...ed,name:x.target.value})}/></Fld>
  <Fld l="Category"><select value={ed.cat} onChange={x=>setEd({...ed,cat:x.target.value})}>{["Windows","Doors","Partitions","Interiors","Profiles","Glass"].map(s=><option key={s}>{s}</option>)}</select></Fld>
@@ -140,27 +186,25 @@ export default function App(){
  <button className="btn" onClick={()=>{if(!ed.name)return;setP(P.some(p=>p.id===ed.id)?P.map(p=>p.id===ed.id?ed:p):[...P,ed]);setEd(null)}}>Save product</button> <button className="btn g" onClick={()=>setEd(null)}>Cancel</button></div>}
  <div className="row">{["All","Windows","Doors","Partitions","Interiors","Profiles","Glass"].map(c=><button key={c} className={"chip"+(fc===c?" on":"")} onClick={()=>setFc(c)}>{c}</button>)}</div>
  <div className="pgrid">{P.filter(p=>fc==="All"||p.cat===fc).map(p=><div className="pcard" key={p.id}><div className="art"><Win n={p.name}/><span className="tag">{p.cat}</span></div><div className="pb"><h3>{p.name}</h3><div className="spec">{p.desc}</div><div className="chips">{[p.series,p.glass,p.finish].filter(x=>x&&x!=="-").map(x=><span key={x}>{x}</span>)}</div>
- <div className="price">{p.rate>0?<b>{inr(p.rate)}</b>:<b style={{color:"#b3382c",fontSize:20}}>Rate not set</b>}<small> / {p.unit==="sqft"?"sq ft":p.unit==="rft"?"running ft":"piece"}{p.minArea>0?" · min "+p.minArea+" sq ft":""}</small></div>
+ <div className="price">{hasCalc(p)?calcCard(p):<>{p.rate>0?<b>{inr(p.rate)}</b>:<b style={{color:"#b3382c",fontSize:20}}>Rate not set</b>}<small> / {p.unit==="sqft"?"sq ft":p.unit==="rft"?"running ft":"piece"}{p.minArea>0?" · min "+p.minArea+" sq ft":""}</small></>}</div>
  <div className="row" style={{margin:0}}><button className="btn s g" onClick={()=>setEd(p)}>Edit</button><button className="btn s r" onClick={()=>confirm("Delete "+p.name+"? Old quotes keep their saved rates.")&&setP(P.filter(i=>i.id!==p.id))}>Delete</button></div></div></div>)}</div></>}
 
- {tab==="cus"&&<Customers Q={Q} O={O} S={S} tot={tot}/>}{tab==="exp"&&<Expenses/>}{tab==="rep"&&<Reports Q={Q} O={O} E={E} tot={tot}/>}{tab==="act"&&<ActivityLog/>}{tab==="set"&&<Settings S={S} setS={setS}/>}
- {tab==="visit"&&<SiteVisit P={P} S={S} onQuote={(v:any)=>{const f=v.unit==="ft"?12:v.unit==="mm"?1/25.4:1,qq=newQ();setDq({...qq,name:v.name,phone:v.phone,site:v.site,dim:"in",lines:v.rows.filter((r:any)=>r.pid&&r.w>0&&r.h>0).map((r:any)=>ln(P.find(x=>x.id===r.pid)!,Math.round(r.w*f*10)/10,Math.round(r.h*f*10)/10,r.q,v.inst?["Installation"]:[]))});setTab("quo")}}/>}
- {tab==="pro"&&<Production O={O} setO={setO} S={S} P={P} go={setTab}/>}
- {tab==="bar"&&<BarCutting/>}
- {tab==="rates"&&<RateSheet P={P} setP={setP}/>}{tab==="recipes"&&<Recipes P={P} setP={setP}/>}
- {tab==="cost"&&<Costing onSave={(p:any)=>{setP(a=>[...a.filter(x=>x.id!==p.id),p]);setTab("prod")}}/>}
+ {tab==="cus"&&<Customers Q={Qc} O={O} S={S} tot={tot}/>}{tab==="exp"&&<Expenses/>}{tab==="rep"&&<Reports Q={Qc} O={O} E={E} tot={tot}/>}{tab==="act"&&<ActivityLog/>}{tab==="set"&&<Settings S={S} setS={setS}/>}
+ {tab==="visit"&&<SiteVisit P={P} S={S} MOD={MOD} onQuote={(v:any)=>{const f=v.unit==="ft"?12:v.unit==="mm"?1/25.4:1,qq=newQ();setDq({...qq,no:eNo(),status:"Estimate",name:v.name,phone:v.phone,site:v.site,dim:"in",lines:v.rows.filter((r:any)=>r.pid&&r.w>0&&r.h>0).map((r:any)=>fixL(ln(P.find(x=>x.id===r.pid)!,Math.round(r.w*f*10)/10,Math.round(r.h*f*10)/10,r.q,v.inst?["Installation"]:[]),"in"))});setTab("enq")}}/>}
+ {tab==="pro"&&<Production O={O} setO={setO} S={S} P={P} go={setTab} qOf={qOf} sel={curO?.id||""} onSel={setOSel}/>}
+ {tab==="bar"&&<BarCutting P={P}/>}
+ {tab==="rates"&&<RateSheet P={P} setP={setP} calc={(p:P)=>hasCalc(p)?rng(variantsOf(p.id,MOD)[0]):""}/>}{tab==="recipes"&&<Recipes P={P} setP={setP}/>}
+ {tab==="cost"&&<><div className="row">{[...Object.values(MOD).filter(m=>m.id!=="upvc82").map(m=>[m.id,m.label==="Normal 2 track"||m.label==="Normal 3 track"?"Aluminium "+m.label.replace("Normal ",""):m.parent?"Aluminium 2 track + grill":m.label]),["upvc","uPVC 82 · 2.5 track"]].map(([id,t])=><button key={id} className={"chip"+(cmSel===id?" on":"")} onClick={()=>setCmSel(id)}>{t}</button>)}</div>
+  {cmSel==="upvc"?<Costing onSave={(p:any)=>{setP(a=>[...a.filter(x=>x.id!==p.id),p]);setTab("prod")}}/>:<CostModels CM={CM} setCM={setCM} sel={cmSel}/>}</>}
 
- {tab==="quo"&&!dq&&!view&&<><h1>Quotations</h1><div className="row"><button className="btn" onClick={()=>setDq(newQ())}>+ New quotation</button></div>
- <div className="card"><table><thead><tr><th>No.</th><th>Customer</th><th>Date</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>
- {Q.map(q=><tr key={q.id}><td>{q.no} <span className="tag">v{q.ver}</span></td><td>{q.name}</td><td>{q.date}</td><td>{inr(tot(q).total)}</td>
- <td><select className={"sel s"+q.status} value={q.status} onChange={x=>setQ(Q.map(i=>i.id===q.id?{...i,status:x.target.value}:i))}>{["Draft","Sent","Accepted","Rejected"].map(s=><option key={s}>{s}</option>)}</select></td>
- <td><button className="btn s g" onClick={()=>setView(q)}>View / Print</button> <button className="btn s g" onClick={()=>setDq(q)}>Edit (new version)</button> <button className="btn s g" onClick={()=>setDq({...q,id:uid(),no:nxt(),date:today(),status:"Draft",ver:1})}>Duplicate</button> {q.status==="Accepted"&&!O.some(o=>o.no===oNo(q.no))&&<button className="btn s" onClick={()=>{setO([...O,{id:uid(),no:oNo(q.no),name:q.name,total:tot(q).total,stage:0,pay:[],lines:q.lines.filter(l=>!l.custom),ist:q.lines.filter(l=>!l.custom).map(()=>0),dim:q.dim,site:q.site,phone:q.phone,addr:q.addr}]);setTab("ord")}}>Convert to order</button>} <button className="btn s r" onClick={()=>setQ(Q.filter(i=>i.id!==q.id))}>Delete</button></td></tr>)}</tbody></table>{!Q.length&&<p className="spec">No quotations yet.</p>}</div></>}
-
- {tab==="quo"&&dq&&(()=>{const q=dq,t=tot(q),ex=Q.some(x=>x.id===q.id),set=(k:string,v:any)=>setDq({...q,[k]:v}),upL=(i:number,p:Partial<L>)=>set("lines",q.lines.map((l,j)=>j===i?{...l,...p}:l));
+ {tab==="quo"&&!dq&&!view&&<><h1>Sales</h1><p className="spec" style={{marginTop:-8}}>Accepted quotations whose work has started. Drafts and quotations waiting for an answer are in Enquiries.</p><div className="row"><button className="btn g" onClick={()=>setTab("enq")}>Go to Enquiries</button></div>
+ <div className="card"><table><thead><tr><th>No.</th><th>Customer</th><th>Date</th><th>Total</th><th>Work stage</th><th></th></tr></thead><tbody>
+ {Qs.map(q=>{const o=O.find(x=>x.no===oNo(q.no));return<tr key={q.id}><td>{q.no} <span className="tag">v{q.ver}</span></td><td>{q.name}</td><td>{q.date}</td><td>{inr(tot(q).total)}</td><td><span className="tag" style={{background:"#e1f2e6",color:"#1d6b35"}}>{o?STAGES[o.stage]:"–"}</span></td><td><button className="btn s g" onClick={()=>setView(q)}>View / Print</button> <button className="btn s" onClick={()=>setTab("ord")}>Open order →</button></td></tr>})}</tbody></table>{!Qs.length&&<p className="spec">Nothing here yet. A quotation moves here once it is accepted and work has started (converted to an order).</p>}</div></>}
+ {(tab==="quo"||tab==="enq")&&dq&&(()=>{const q=dq,t=tot(q),ex=Q.some(x=>x.id===q.id),isEst=q.status==="Estimate",set=(k:string,v:any)=>setDq({...q,[k]:v}),upL=(i:number,p:Partial<L>)=>set("lines",q.lines.map((l,j)=>j===i?fixL({...l,...p},q.dim):l));
  const pick=(i:number,id:string)=>{const p=P.find(x=>x.id===id);if(p)upL(i,{pid:p.id,name:p.name,spec:specOf(p),unit:p.unit,minArea:p.minArea,rate:p.rate,ov:false})};
- const f=q.dim==="mm"?1/25.4:1,rd=(v:number)=>Math.ceil(v*f/3)*3,okL=q.lines.filter(l=>l.custom?(!!l.name&&l.rate>0):(l.pid&&l.w>0&&l.h>0)),area=okL.reduce((s,l)=>s+calc(l,q.dim).bill*l.qty,0);
+ const f=q.dim==="mm"?1/25.4:1,rd=(v:number)=>Math.ceil(v*f/3)*3,okL=q.lines.filter(l=>l.custom?(!!l.name&&l.rate>0):(l.pid&&l.w>0&&l.h>0)),noRate=okL.filter(l=>!l.custom&&!(l.rate>0)),blocked=!q.name||!okL.length||noRate.length>0,area=okL.reduce((s,l)=>s+calc(l,q.dim).bill*l.qty,0);
  const cs=okL.filter(l=>!l.custom&&P.find(x=>x.id===l.pid)?.recipe==="upvc80-25t").map(l=>({cost:run([{h:l.h*(q.dim==="mm"?1:25.4),w:l.w*(q.dim==="mm"?1:25.4),q:l.qty}],RC,false).cost,amt:calc(l,q.dim).amt})),cc=cs.reduce((s,x)=>s+x.cost,0),ca=cs.reduce((s,x)=>s+x.amt,0);
- return<><div className="row"><div><span className="eyebrow" style={{color:"#b9793a"}}>{ex?"Revising quotation":"New quotation"}</span><h1 style={{margin:0}}>{q.no} <span className="tag">v{q.ver}</span></h1></div></div>
+ return<><div className="row"><div><span className="eyebrow" style={{color:"#b9793a"}}>{isEst?(ex?"Revising estimate":"New estimate"):ex?"Revising quotation":"New quotation"}</span><h1 style={{margin:0}}>{q.no} {!isEst&&<span className="tag">v{q.ver}</span>}</h1></div></div>
  <div className="qb"><div>
  <div className="card"><h3>1 · Customer &amp; project</h3><div className="f">
  <Fld l="To (company / person)"><input value={q.name} placeholder="Full name" onChange={x=>set("name",x.target.value)}/></Fld><Fld l="Phone"><input value={q.phone} onChange={x=>set("phone",x.target.value)}/></Fld>
@@ -170,12 +214,14 @@ export default function App(){
  {!q.lines.length&&<div className="empty">No items yet. Click “+ Add item”, pick a product, and its specs and rate fill in automatically.</div>}
  {q.lines.map((l,i)=>{const c=calc(l,q.dim);if(l.custom)return <div className="ql" key={i}><div className="qh"><span className="qn2">{i+1}</span><b style={{flex:1}}>Custom line (service, freight, extras…)</b><button className="btn s r" onClick={()=>set("lines",q.lines.filter((_,j)=>j!==i))}>Remove</button></div><div className="qbody"><Fld l="Description"><textarea rows={2} value={l.name} onChange={x=>upL(i,{name:x.target.value})}/></Fld>
  <div className="qin"><Fld l="Quantity"><input type="number" step="any" value={l.qty||""} onChange={x=>upL(i,{qty:+x.target.value})}/></Fld><Fld l="Unit"><select value={l.uom||"nos"} onChange={x=>upL(i,{uom:x.target.value})}>{["sqft","rft","nos","trip","lot","sheet","set","kg"].map(u=><option key={u}>{u}</option>)}</select></Fld><Fld l="Rate ₹"><input type="number" step="any" value={l.rate||""} onChange={x=>upL(i,{rate:+x.target.value})}/></Fld><Fld l="Amount"><b style={{fontSize:22}}>{inr(c.amt)}</b></Fld></div></div></div>;return<div className="ql" key={i}><div className="qh"><span className="qn2">{i+1}</span>
- <select value={l.pid} onChange={x=>pick(i,x.target.value)}><option value="">Select product…</option>{P.map(p=><option key={p.id} value={p.id}>{p.name}{p.rate>0?" — "+inr(p.rate)+"/"+(p.unit==="sqft"?"sqft":p.unit==="rft"?"rft":"pc"):" — rate pending"}</option>)}</select>
+ <select value={l.pid} onChange={x=>pick(i,x.target.value)}><option value="">Select product…</option>{P.map(p=><option key={p.id} value={p.id}>{p.name}{hasCalc(p)?" — calculated by size":p.rate>0?" — "+inr(p.rate)+"/"+(p.unit==="sqft"?"sqft":p.unit==="rft"?"rft":"pc"):" — rate pending"}</option>)}</select>
  <button className="btn s r" onClick={()=>set("lines",q.lines.filter((_,j)=>j!==i))}>Remove</button></div>
  {l.pid?<div className="qbody"><div className="qa"><Win n={l.name}/><div><b style={{fontSize:16}}>{l.name}</b><div className="spec">{l.spec}</div></div></div>
  <div className="qin"><Fld l={`Width (${q.dim})`}><input type="number" value={l.w||""} onChange={x=>upL(i,{w:+x.target.value})}/></Fld><Fld l={`Height (${q.dim})`}><input type="number" value={l.h||""} onChange={x=>upL(i,{h:+x.target.value})}/></Fld>
  <Fld l="Quantity"><input type="number" min={1} value={l.qty} onChange={x=>upL(i,{qty:Math.max(1,+x.target.value)})}/></Fld>
  <Fld l={l.ov?"Special rate ₹":"Rate ₹ (locked)"}><input type="number" disabled={!l.ov} value={l.rate} onChange={x=>upL(i,{rate:+x.target.value})}/></Fld></div>
+ {l.pid&&!(l.rate>0)&&<div className="spec" style={{color:"#b3382c",margin:"8px 0",fontWeight:600}}>⚠ No rate set for this product. Add one in Products &amp; Costing → Rate sheet, or tick “Special rate” and type a rate here.</div>}
+ {(()=>{const vs=variantsOf(l.pid,MOD);return vs.length>1?<div className="tgs"><span className="spec" style={{alignSelf:"center"}}>Variant</span>{vs.map(v=><button key={v.id} className={"tg"+((l.mv||vs[0].id)===v.id?" on":"")} onClick={()=>upL(i,{mv:v.id})}>{v.label}</button>)}</div>:null})()}
  <div className="tgs">{Object.keys(ADD).map(a=><button key={a} className={"tg"+(l.add.includes(a)?" on":"")} onClick={()=>upL(i,{add:l.add.includes(a)?l.add.filter(z=>z!==a):[...l.add,a]})}>{a} · ₹{ADD[a]}/sqft</button>)}
  <div className="sp"/><button className={"tg"+(l.ov?" on":"")} onClick={()=>upL(i,{ov:!l.ov})}>Special rate</button></div>
  <div className="kv"><span>Billed size <b style={{all:"unset",color:"#1d2a30",fontWeight:600}}>{rd(l.w)}″ × {rd(l.h)}″</b></span><span>Area {c.area.toFixed(2)} sqft · billed {c.bill.toFixed(2)} sqft</span><b>{inr(c.amt)}</b></div>{P.find(x=>x.id===l.pid)?.recipe==="upvc80-25t"&&l.w>0&&l.h>0&&(()=>{const mm=q.dim==="mm"?1:25.4,o=run([{h:l.h*mm,w:l.w*mm,q:l.qty}],RC,false),m=+(S.margin??25),pr=c.amt-o.cost,pf=o.cost?pr*100/o.cost:0,sug=o.cost*(1+m/100)/(c.bill*l.qty);
@@ -195,10 +241,11 @@ export default function App(){
  <div className="big">{inr(t.total)}</div>
  {cs.length>0&&<div className="own"><b>Owner view</b> (costed items)<br/>Cost to make {inr(cc)}<br/>Estimated profit <b>{inr(ca-cc)}</b> ({cc?Math.round((ca-cc)*100/cc):0}%)</div>}
  <Fld l="Valid for (days)"><input type="number" value={q.valid} onChange={x=>set("valid",+x.target.value)}/></Fld><br/>
- <button className="btn full" disabled={!q.name||!okL.length} style={{opacity:!q.name||!okL.length?.5:1}} onClick={()=>{setQ(ex?Q.map(x=>x.id===q.id?{...q,ver:q.ver+1}:x):[...Q,q]);setDq(null)}}>{ex?"Save as v"+(q.ver+1):"Save quotation"}</button>
- <button className="btn g full" onClick={()=>setDq(null)}>Cancel</button>{(!q.name||!okL.length)&&<p className="spec">Enter a customer name and at least one item with a size to save.</p>}</div></aside></div></>})()}
+ {isEst?<><button className="btn full" disabled={!q.name||!okL.length} style={{opacity:!q.name||!okL.length?.5:1}} onClick={()=>saveEst(q)}>Save estimate</button>
+ <button className="btn w full" disabled={blocked} style={{opacity:blocked?.5:1}} onClick={()=>toQuote(q)}>Convert to quotation →</button></>:<button className="btn full" disabled={blocked} style={{opacity:blocked?.5:1}} onClick={()=>{setQ(ex?Q.map(x=>x.id===q.id?{...q,ver:q.ver+1}:x):[...Q,q]);setDq(null)}}>{ex?"Save as v"+(q.ver+1):"Save quotation"}</button>}
+ <button className="btn g full" onClick={()=>setDq(null)}>Cancel</button>{(!q.name||!okL.length)&&<p className="spec">Enter a customer name and at least one item with a size to save.</p>}{noRate.length>0&&<p className="spec" style={{color:"#b3382c",fontWeight:600}}>{noRate.length} item{noRate.length>1?"s have":" has"} no rate, so the total would be wrong. {isEst?"You can save this estimate and finish it later, but it cannot become a quotation until every item has a rate.":"Set a rate to save."}</p>}</div></aside></div></>})()}
 
- {tab==="quo"&&view&&(()=>{const q=view,t=tot(q),f2=(n:number)=>n.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2}),U:any={sqft:"sqft",rft:"rft",pc:"nos"},rows:any[]=[];
+ {(tab==="quo"||tab==="enq")&&view&&(()=>{const q=view,t=tot(q),f2=(n:number)=>n.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2}),U:any={sqft:"sqft",rft:"rft",pc:"nos"},rows:any[]=[];
  q.lines.forEach(l=>{if(l.custom){if(l.name)rows.push({d:l.name,pre:1,qty:l.qty,u:l.uom||"nos",r:l.rate,a:l.qty*l.rate});return}if(!l.pid)return;const c=calc(l,q.dim),ad=l.add.map(a=>({a,v:ADD[a]*c.bill*l.qty})),base=c.amt-ad.reduce((s,x)=>s+x.v,0);
   rows.push({d:l.name,s:l.spec,n:"Size : "+l.w+" x "+l.h+" "+q.dim+" × "+l.qty+" nos",qty:l.unit==="sqft"?c.bill*l.qty:l.unit==="rft"?base/(l.rate||1):l.qty,u:U[l.unit],r:l.rate,a:base});
   ad.forEach(x=>rows.push({d:x.a+" (add-on)",qty:c.bill*l.qty,u:"sqft",r:ADD[x.a],a:x.v}))});
@@ -221,8 +268,8 @@ export default function App(){
  <tr><td colSpan={3} className="wait">{S.closing}</td><td colSpan={3} className="sg l"><div>For {String(S.name).replace("&","AND").toUpperCase()}</div>{S.sign?<img src={S.sign} alt="" style={{height:46,display:"block",margin:"4px 0"}}/>:<div style={{height:46}}/>}<div>{S.role}</div></td></tr></tbody></table>
  {S.footImg?<img className="nq-img" alt="" src={S.footImg}/>:<div className="nq-ft"><div>📞 {S.phone}</div><div style={{textAlign:"center"}}>GSTIN: {S.gstin}<br/>MSME : {S.msme}</div><div>✉ {S.email}</div></div>}</div></>})()}
 
- {tab==="ord"&&<><h1>Orders &amp; payments</h1>{!O.length&&<div className="card">Accept a quotation, then use “Convert to order”.</div>}
- {O.map(o=>{const paid=o.pay.reduce((s,p)=>s+p.amt,0),bal=o.total-paid,pc=o.total?Math.round(paid*100/o.total):0,upd=(p:Partial<Or>)=>setO(O.map(x=>x.id===o.id?{...x,...p}:x));
+ {tab==="ord"&&<><div className="row"><h1 style={{margin:0}}>Orders &amp; payments</h1><div className="sp"/>{O.length>0&&<JobPicker O={O} sel={curO?.id||""} onSel={setOSel} qOf={qOf}/>}</div>{!O.length&&<div className="card">Accept a quotation, then use “Convert to order”.</div>}
+ {(curO?[curO]:[]).map(o=>{const paid=o.pay.reduce((s,p)=>s+p.amt,0),bal=o.total-paid,pc=o.total?Math.round(paid*100/o.total):0,upd=(p:Partial<Or>)=>setO(O.map(x=>x.id===o.id?{...x,...p}:x));
  const st=o.stage,nxt=STAGES[st+1],phase=(i:number)=>i<2?0:i<7?1:2,PH=[["Order",2],["Factory",5],["Site",4]] as [string,number][],IST=["Pending","Cutting","Fabrication","Glazing","QC","Ready","Dispatched","Installed"];
  return<div className="oc" key={o.id}><div className="oh"><div><div className="onum">{o.no}</div><div className="ocust">{o.name}</div><div className="spec" style={{color:"#9fb3bb"}}>{o.site||"—"}{o.phone?" · "+o.phone:""}</div></div><div className="sp"/><span className={"ostat "+(st>=10?"sdone":st>=7?"ssite":st>=2?"sfac":"")}>{st>=10?"Completed":st>=7?"Delivery & installation":st>=2?"In production":"Confirmed"}</span></div>
  <div className="ob"><div className="og"><div className="omoney"><div className="ring" style={{"--p":pc} as any}><div><b>{pc}%</b><small>paid</small></div></div>
