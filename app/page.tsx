@@ -6,8 +6,8 @@ import CostingX,{run,D as RD} from "./Costing";
 import BarCuttingX from "./BarCutting";
 import ProductionX from "./Production";
 import RateSheetX from "./RateSheet";
-import CostModelsX from "./CostModels";
-import {resolveModels,variantsOf,rateFor,refRate,PRODUCT_MODELS} from "./lib/costmodel";
+import CostModelsX,{NewCalc} from "./CostModels";
+import {resolveModels,variantsOf,rateFor,refRate,limitMsg} from "./lib/costmodel";
 import RecipesX from "./Recipes";
 import SiteVisitX from "./SiteVisit";
 import JobPickerX from "./JobPicker";
@@ -105,8 +105,10 @@ export default function App(){
  const[P,setP]=useCloud<P>("products",SEED);const[E,setE]=useCloud<En>("enquiries",ENQ);
  const[Q,setQ]=useCloud<Q>("quotes",SQ);const[O,setO]=useCloud<Or>("orders",SO);const[S,setS]=useCloudDoc<any>("company",DEF);
  const[ed,setEd]=useState<P|null>(null);const[dq,setDq]=useState<Q|null>(null);const[view,setView]=useState<Q|null>(null);
- const[ne,setNe]=useState<En|null>(null);const[pm,setPm]=useState<{id:string;amt:string;mode:string;note:string}|null>(null);const[fc,setFc]=useState("All");const[RC]=useCloudDoc<any>("recipe",RD);const[CM,setCM]=useCloudDoc<any>("costmodels",{ov:{}});const MOD=resolveModels(CM,RC,+(S.margin??25));const[cmSel,setCmSel]=useState("alu-2t");
- const hasCalc=(p:P)=>!!PRODUCT_MODELS[p.id];
+ const[ne,setNe]=useState<En|null>(null);const[pm,setPm]=useState<{id:string;amt:string;mode:string;note:string}|null>(null);const[fc,setFc]=useState("All");const[RC]=useCloudDoc<any>("recipe",RD);const[CM,setCM]=useCloudDoc<any>("costmodels",{ov:{}});const MOD=resolveModels(CM,RC,+(S.margin??25));
+ /** Calculators that already give a rate. An empty new calculator (all rates 0) is ignored, so a manually typed product rate still works. */
+ const MODL:typeof MOD=Object.fromEntries(Object.entries(MOD).filter(([,m])=>refRate(m).rate>0));const[cmSel,setCmSel]=useState("alu-2t");
+ const hasCalc=(p:P)=>variantsOf(p.id,MODL).length>0;
  const Qc=Q.filter(q=>q.status!=="Estimate");
  const lk=(q:Q)=>q.enq||(q.name?E.find(e=>e.name.trim().toLowerCase()===q.name.trim().toLowerCase())?.id:undefined);
  const badRate=(q:Q)=>q.lines.some(l=>!l.custom&&!!l.pid&&l.w>0&&l.h>0&&!(l.rate>0));
@@ -125,8 +127,8 @@ export default function App(){
  const setHideNote=(v:boolean)=>{setHN(v);try{localStorage.setItem("ng_hide_note",v?"1":"0")}catch{}};
  useEffect(()=>{try{if(!sb&&P.length>0&&!P.some(p=>p.id==="p-28")&&localStorage.getItem("ng_p28")!=="1"){localStorage.setItem("ng_p28","1");setP(a=>[...a,P28])}}catch{}},[P.length]);
  const rng=(m:any)=>{const r=refRate(m);return inr(r.rate)+" at "+r.h+"×"+r.w+" ft"};
- const calcCard=(p:P)=>{const vs=variantsOf(p.id,MOD);const r=refRate(vs[0]);return<><b>{inr(r.rate)}</b><small> / sq ft at {r.h}×{r.w} ft</small>{!hideNote&&<div className="spec">From the cost calculator. Smaller windows cost more per sq ft, bigger ones less; the exact rate is worked out for the size you quote. <button className="btn s g" style={{padding:"1px 9px",marginLeft:4}} onClick={()=>setHideNote(true)}>Hide</button></div>}{vs.slice(1).map(v=><div className="spec" key={v.id}>{v.label}: <span style={{fontWeight:600,color:"#1d2a30"}}>{inr(refRate(v).rate)}</span> / sq ft at {refRate(v).h}×{refRate(v).w} ft</div>)}</>};
- const fixL=(l:L,dim:"in"|"mm"):L=>{const pr=P.find(x=>x.id===l.pid);if(!pr||l.custom||l.ov)return l;const vs=variantsOf(pr.id,MOD);if(!vs.length)return l;const m=vs.find(v=>v.id===l.mv)||vs[0],f=dim==="mm"?1/25.4:1,r=(v:number)=>Math.ceil(v*f/3)*3/12;return{...l,mv:m.id,rate:rateFor(m,l.h>0?r(l.h):4,l.w>0?r(l.w):5)}};
+ const calcCard=(p:P)=>{const vs=variantsOf(p.id,MODL);const r=refRate(vs[0]);return<><b>{inr(r.rate)}</b><small> / sq ft at {r.h}×{r.w} ft</small>{!hideNote&&<div className="spec">From the cost calculator. Smaller windows cost more per sq ft, bigger ones less; the exact rate is worked out for the size you quote. <button className="btn s g" style={{padding:"1px 9px",marginLeft:4}} onClick={()=>setHideNote(true)}>Hide</button></div>}{vs.slice(1).map(v=><div className="spec" key={v.id}>{v.label}: <span style={{fontWeight:600,color:"#1d2a30"}}>{inr(refRate(v).rate)}</span> / sq ft at {refRate(v).h}×{refRate(v).w} ft</div>)}</>};
+ const fixL=(l:L,dim:"in"|"mm"):L=>{const pr=P.find(x=>x.id===l.pid);if(!pr||l.custom||l.ov)return l;const vs=variantsOf(pr.id,MODL);if(!vs.length)return l;const m=vs.find(v=>v.id===l.mv)||vs[0],f=dim==="mm"?1/25.4:1,r=(v:number)=>Math.ceil(v*f/3)*3/12;return{...l,mv:m.id,rate:rateFor(m,l.h>0?r(l.h):4,l.w>0?r(l.w):5)}};
  const nxt=()=>{const n=Q.filter(q=>q.no.startsWith("NGA/")).map(q=>+(q.no.split("/").pop()||0));return "NGA/"+fy(new Date())+"/"+(Math.max(+(S.qstart||138)-1,...n)+1)};
  const newQ=(e?:En):Q=>({id:uid(),no:nxt(),date:today(),name:e?.name||"",phone:e?.phone||"",email:"",addr:"",site:"",dim:"in",lines:[],disc:0,valid:15,status:"Draft",ver:1});
  const collected=O.reduce((s,o)=>s+o.pay.reduce((a,p)=>a+p.amt,0),0),ordTotal=O.reduce((s,o)=>s+o.total,0);
@@ -190,12 +192,12 @@ export default function App(){
  <div className="row" style={{margin:0}}><button className="btn s g" onClick={()=>setEd(p)}>Edit</button><button className="btn s r" onClick={()=>confirm("Delete "+p.name+"? Old quotes keep their saved rates.")&&setP(P.filter(i=>i.id!==p.id))}>Delete</button></div></div></div>)}</div></>}
 
  {tab==="cus"&&<Customers Q={Qc} O={O} S={S} tot={tot}/>}{tab==="exp"&&<Expenses/>}{tab==="rep"&&<Reports Q={Qc} O={O} E={E} tot={tot}/>}{tab==="act"&&<ActivityLog/>}{tab==="set"&&<Settings S={S} setS={setS}/>}
- {tab==="visit"&&<SiteVisit P={P} S={S} MOD={MOD} onQuote={(v:any)=>{const f=v.unit==="ft"?12:v.unit==="mm"?1/25.4:1,qq=newQ();setDq({...qq,no:eNo(),status:"Estimate",name:v.name,phone:v.phone,site:v.site,dim:"in",lines:v.rows.filter((r:any)=>r.pid&&r.w>0&&r.h>0).map((r:any)=>fixL(ln(P.find(x=>x.id===r.pid)!,Math.round(r.w*f*10)/10,Math.round(r.h*f*10)/10,r.q,v.inst?["Installation"]:[]),"in"))});setTab("enq")}}/>}
+ {tab==="visit"&&<SiteVisit P={P} S={S} MOD={MODL} onQuote={(v:any)=>{const f=v.unit==="ft"?12:v.unit==="mm"?1/25.4:1,qq=newQ();setDq({...qq,no:eNo(),status:"Estimate",name:v.name,phone:v.phone,site:v.site,dim:"in",lines:v.rows.filter((r:any)=>r.pid&&r.w>0&&r.h>0).map((r:any)=>fixL(ln(P.find(x=>x.id===r.pid)!,Math.round(r.w*f*10)/10,Math.round(r.h*f*10)/10,r.q,v.inst?["Installation"]:[]),"in"))});setTab("enq")}}/>}
  {tab==="pro"&&<Production O={O} setO={setO} S={S} P={P} go={setTab} qOf={qOf} sel={curO?.id||""} onSel={setOSel}/>}
  {tab==="bar"&&<BarCutting P={P}/>}
- {tab==="rates"&&<RateSheet P={P} setP={setP} calc={(p:P)=>hasCalc(p)?rng(variantsOf(p.id,MOD)[0]):""}/>}{tab==="recipes"&&<Recipes P={P} setP={setP}/>}
- {tab==="cost"&&<><div className="row">{[...Object.values(MOD).filter(m=>m.id!=="upvc82").map(m=>[m.id,m.label==="Normal 2 track"||m.label==="Normal 3 track"?"Aluminium "+m.label.replace("Normal ",""):m.parent?"Aluminium 2 track + grill":m.label]),["upvc","uPVC 82 · 2.5 track"]].map(([id,t])=><button key={id} className={"chip"+(cmSel===id?" on":"")} onClick={()=>setCmSel(id)}>{t}</button>)}</div>
-  {cmSel==="upvc"?<Costing onSave={(p:any)=>{setP(a=>[...a.filter(x=>x.id!==p.id),p]);setTab("prod")}}/>:<CostModels CM={CM} setCM={setCM} sel={cmSel}/>}</>}
+ {tab==="rates"&&<RateSheet P={P} setP={setP} calc={(p:P)=>hasCalc(p)?rng(variantsOf(p.id,MODL)[0]):""}/>}{tab==="recipes"&&<Recipes P={P} setP={setP}/>}
+ {tab==="cost"&&<><div className="row">{[...Object.values(MOD).filter(m=>m.id!=="upvc82").map(m=>[m.id,m.label==="Normal 2 track"||m.label==="Normal 3 track"?"Aluminium "+m.label.replace("Normal ",""):m.parent?"Aluminium 2 track + grill":m.label]),["upvc","uPVC 82 · 2.5 track"],["__new","+ New calculator"]].map(([id,t])=><button key={id} className={"chip"+(cmSel===id?" on":"")} onClick={()=>setCmSel(id)}>{t}</button>)}</div>
+  {cmSel==="upvc"?<Costing onSave={(p:any)=>{setP(a=>[...a.filter(x=>x.id!==p.id),p]);setTab("prod")}}/>:cmSel==="__new"?<NewCalc CM={CM} setCM={setCM} P={P} MOD={MOD} onCreated={setCmSel}/>:<CostModels CM={CM} setCM={setCM} sel={cmSel} P={P} onGone={()=>setCmSel("alu-2t")}/>}</>}
 
  {tab==="quo"&&!dq&&!view&&<><h1>Sales</h1><p className="spec" style={{marginTop:-8}}>Accepted quotations whose work has started. Drafts and quotations waiting for an answer are in Enquiries.</p><div className="row"><button className="btn g" onClick={()=>setTab("enq")}>Go to Enquiries</button></div>
  <div className="card"><table><thead><tr><th>No.</th><th>Customer</th><th>Date</th><th>Total</th><th>Work stage</th><th></th></tr></thead><tbody>
@@ -221,7 +223,8 @@ export default function App(){
  <Fld l="Quantity"><input type="number" min={1} value={l.qty} onChange={x=>upL(i,{qty:Math.max(1,+x.target.value)})}/></Fld>
  <Fld l={l.ov?"Special rate ₹":"Rate ₹ (locked)"}><input type="number" disabled={!l.ov} value={l.rate} onChange={x=>upL(i,{rate:+x.target.value})}/></Fld></div>
  {l.pid&&!(l.rate>0)&&<div className="spec" style={{color:"#b3382c",margin:"8px 0",fontWeight:600}}>⚠ No rate set for this product. Add one in Products &amp; Costing → Rate sheet, or tick “Special rate” and type a rate here.</div>}
- {(()=>{const vs=variantsOf(l.pid,MOD);return vs.length>1?<div className="tgs"><span className="spec" style={{alignSelf:"center"}}>Variant</span>{vs.map(v=><button key={v.id} className={"tg"+((l.mv||vs[0].id)===v.id?" on":"")} onClick={()=>upL(i,{mv:v.id})}>{v.label}</button>)}</div>:null})()}
+ {(()=>{const vs=variantsOf(l.pid,MODL),mm=vs.find(v=>v.id===l.mv)||vs[0],msg=mm?limitMsg(mm,l.h,l.w,q.dim):"";return msg?<div className="spec" style={{color:"#b9793a",margin:"6px 0",fontWeight:600}}>⚠ {msg} You can still quote it, but check with the factory first.</div>:null})()}
+ {(()=>{const vs=variantsOf(l.pid,MODL);return vs.length>1?<div className="tgs"><span className="spec" style={{alignSelf:"center"}}>Variant</span>{vs.map(v=><button key={v.id} className={"tg"+((l.mv||vs[0].id)===v.id?" on":"")} onClick={()=>upL(i,{mv:v.id})}>{v.label}</button>)}</div>:null})()}
  <div className="tgs">{Object.keys(ADD).map(a=><button key={a} className={"tg"+(l.add.includes(a)?" on":"")} onClick={()=>upL(i,{add:l.add.includes(a)?l.add.filter(z=>z!==a):[...l.add,a]})}>{a} · ₹{ADD[a]}/sqft</button>)}
  <div className="sp"/><button className={"tg"+(l.ov?" on":"")} onClick={()=>upL(i,{ov:!l.ov})}>Special rate</button></div>
  <div className="kv"><span>Billed size <b style={{all:"unset",color:"#1d2a30",fontWeight:600}}>{rd(l.w)}″ × {rd(l.h)}″</b></span><span>Area {c.area.toFixed(2)} sqft · billed {c.bill.toFixed(2)} sqft</span><b>{inr(c.amt)}</b></div>{P.find(x=>x.id===l.pid)?.recipe==="upvc80-25t"&&l.w>0&&l.h>0&&(()=>{const mm=q.dim==="mm"?1:25.4,o=run([{h:l.h*mm,w:l.w*mm,q:l.qty}],RC,false),m=+(S.margin??25),pr=c.amt-o.cost,pf=o.cost?pr*100/o.cost:0,sug=o.cost*(1+m/100)/(c.bill*l.qty);

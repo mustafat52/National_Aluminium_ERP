@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useState} from "react";
 import {run,D} from "./Costing";
-import {variantsOf,rateFor} from "./lib/costmodel";
+import {variantsOf,rateFor,limitMsg} from "./lib/costmodel";
 import {useCloud,useCloudDoc} from "./lib/useCloud";
 const inr=(n:number)=>"₹"+Math.round(n).toLocaleString("en-IN");const uid=()=>Math.random().toString(36).slice(2,8);const today=()=>new Date().toISOString().slice(0,10);
 const F:any={in:1,ft:12,mm:1/25.4},R3=(v:number)=>Math.ceil(v/3)*3;
@@ -38,7 +38,7 @@ export default function SiteVisit({P,S,onQuote,MOD}:any){
   <div className="c" data-l={`Height (${v.unit})`}><input type="number" step="any" inputMode="decimal" value={r.h||""} onChange={x=>up(i,{h:+x.target.value})}/></div>
   <div className="c" data-l="Qty"><input type="number" min={1} value={r.q} onChange={x=>up(i,{q:Math.max(1,+x.target.value)})}/></div>
   <div className="c-amt">{l&&l.base>0?<>≈ <b>{inr(l.base*(1+v.margin/100))}</b></>:<span className="spec">–</span>}</div>
-  <button className="x" title="Remove window" onClick={()=>set("rows",v.rows.filter((_:any,j:number)=>j!==i))}>✕</button></div>})}</div>
+  <button className="x" title="Remove window" onClick={()=>set("rows",v.rows.filter((_:any,j:number)=>j!==i))}>✕</button>{(()=>{const m0=variantsOf(r.pid,MOD)[0],lm=m0?limitMsg(m0,r.h,r.w,v.unit):"";return lm?<div className="wlim">⚠ {lm}</div>:null})()}</div>})}</div>
  <div className="row"><button className="btn g" onClick={addRow}>+ Add window</button>{v.rows.length>0&&<button className="btn g" onClick={same}>Same as previous</button>}</div>
  <details className="card od2"><summary><span>Estimate options</span><span className="spec" style={{flex:1}}>Margin {v.margin}% · ±{inr(v.range)}{v.inst?" · Installation":""}{v.trans?" · Transport":""}</span></summary>
  <div className="f" style={{marginTop:14}}><Fl l="Your margin %"><div className="chp">{[15,20,25,30].map(m=><button key={m} className={v.margin===m?"on":""} onClick={()=>set("margin",m)}>{m}%</button>)}<input type="number" style={{width:80}} value={v.margin} onChange={x=>set("margin",+x.target.value)}/></div></Fl><Fl l="Range ± ₹"><input type="number" value={v.range} onChange={x=>set("range",+x.target.value)}/></Fl></div>

@@ -291,3 +291,5 @@ label{font:500 12.5px 'IBM Plex Sans';letter-spacing:.1px;text-transform:none;co
 .syncb{font-size:12px;padding:8px 12px;color:#9fb3b8;margin:0 4px 8px;border-radius:8px;line-height:1.35}
 .syncb.ok{color:#8fd19e}.syncb.bad{background:#5a1f1a;color:#ffd6d1;font-weight:600}
 @media(max-width:900px){.syncb{display:none}.syncb.bad{display:block;position:fixed;top:10px;left:10px;right:64px;z-index:200;margin:0;box-shadow:0 6px 20px rgba(0,0,0,.35)}}
+
+.wlim{grid-column:1/-1;font-size:12.5px;color:#b9793a;font-weight:600}
