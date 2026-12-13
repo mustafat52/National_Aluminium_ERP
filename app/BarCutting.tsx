@@ -5,7 +5,7 @@ import {useCloud,useCloudDoc} from "./lib/useCloud";
 import {cutRecipes,cutPieces,CUT_MATCHES,Pc} from "./lib/cutrecipes";
 type Row={h:number;w:number;q:number};
 type Bin={len:number;cap:number;src:string;sid?:string;pcs:Pc[];rem:number};
-const OFF0=[{id:"o1",p:"frame",len:2150},{id:"o2",p:"shut",len:1870},{id:"o3",p:"shut",len:960},{id:"o4",p:"bead",len:2400},{id:"o5",p:"mesh",len:1320},{id:"o6",p:"bead",len:640}];
+const OFF0:any[]=[];   // offcut stock starts empty: it is filled by "Confirm cut" after real cuts
 const inr=(n:number)=>"₹"+Math.round(n).toLocaleString("en-IN");
 const rng=(s:number)=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 function pack(pcs:Pc[],offs:{id:string;len:number}[],L:number,k:number,fit:"best"|"first"){
@@ -25,13 +25,13 @@ function optimize(pcs:Pc[],offs:any[],L:number,k:number,mo:number){
 }
 const fresh=(b:Bin[])=>b.filter(x=>x.src==="New").length;
 export default function BarCutting({P}:{P?:any[]}){
- const[rows,setRows]=useState<Row[]>([{h:1193,w:1790,q:1},{h:863,w:1174,q:2},{h:1937,w:2397,q:1}]);
+ const[rows,setRows]=useState<Row[]>([{h:0,w:0,q:1}]);
  const[k,setK]=useState(4),[mo,setMo]=useState(500),[al,setAl]=useState(0),[use,setUse]=useState(true);
  const[off,setOff]=useCloud<any>("offcuts",OFF0),[r]=useCloudDoc<any>("recipe",D),[res,setRes]=useState<any>(null),[msg,setMsg]=useState(""),[rid,setRid]=useState("");
  const recs=cutRecipes(r),rec=recs.find(x=>x.id===rid)||recs[0],names:Record<string,string>={};recs.forEach(rc=>rc.profiles.forEach(p=>{names[p.key]=p.name}));
  useEffect(()=>{try{const j=localStorage.getItem("ng2_cutjob");if(j){const d=JSON.parse(j);if(Array.isArray(d))setRows(d);else{setRows(d.rows||[]);const rr=cutRecipes(D).find(x=>x.match===d.recipe);if(rr)setRid(rr.id)}localStorage.removeItem("ng2_cutjob")}}catch{}},[]);
  const upR=(i:number,p:Partial<Row>)=>setRows(rows.map((x,j)=>j===i?{...x,...p}:x));
- const go=()=>{setMsg("");let o:Record<string,Pc[]>;try{o=cutPieces(rec,rows,al)}catch(e:any){setMsg("A cutting rule could not be read: "+e.message);return}const L=rec.barLen;
+ const go=()=>{setMsg("");if(!rows.some(x=>x.h>0&&x.w>0&&x.q>0)){setRes(null);setMsg("Enter at least one window with a height, width and quantity.");return}let o:Record<string,Pc[]>;try{o=cutPieces(rec,rows,al)}catch(e:any){setMsg("A cutting rule could not be read: "+e.message);return}const L=rec.barLen;
   setRes(rec.profiles.map(pf=>{const pc=o[pf.key],offs=use?off.filter((x:any)=>x.p===pf.key):[];
    return{key:pf.key,name:pf.name,wt:pf.kg,rate:pf.rate,pc,over:pc.filter(p=>p.len>L).length,ex:Math.ceil(pc.reduce((s,p)=>s+p.len,0)/L-1e-9),nv:pack(pc,[],L,k,"first"),opt:optimize(pc.filter(p=>p.len<=L),offs,L,k,mo),n:pc.length}}))};
  const sumF=(f:(x:any)=>number)=>res.reduce((s:number,x:any)=>s+f(x),0);
@@ -42,14 +42,14 @@ export default function BarCutting({P}:{P?:any[]}){
   setOff([...off.filter(o=>!used.has(o.id)),...add]);setMsg(`Stock updated: ${used.size} offcut(s) used, ${add.length} new reusable offcut(s) added.`);setRes(null)};
  const th=(a:string[])=><thead><tr>{a.map(x=><th key={x}>{x}</th>)}</tr></thead>;
  return<><h1>Bar cutting optimizer <span className="tag">{rec.name} · {(rec.barLen/1000).toFixed(1)} m bars</span></h1>
- {msg&&<div className="card noprint" style={{background:"#e3f6e8"}}>{msg}</div>}
+ {msg&&<div className="card noprint" style={{background:/^(Enter at least|A cutting rule)/.test(msg)?"#fdecea":"#e3f6e8"}}>{msg}</div>}
  <div className="card noprint"><h3>1 · Product and windows to cut (mm)</h3>
  <div className="f" style={{marginBottom:6}}><div><label>Product</label><select value={rec.id} onChange={e=>{setRid(e.target.value);setRes(null)}}>
   <optgroup label="Ready to cut">{recs.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</optgroup>
   {(P||[]).some(p=>!CUT_MATCHES.includes(p.recipe||""))&&<optgroup label="No cutting recipe yet">{(P||[]).filter(p=>!CUT_MATCHES.includes(p.recipe||"")).map(p=><option key={p.id} disabled>{p.name}</option>)}</optgroup>}</select></div></div>
  <p className="spec" style={{marginTop:0}}>Only products with a cutting recipe can be planned. The others appear here once their piece lengths are set up.</p><table>{th(["#","Height","Width","Qty",""])}<tbody>{rows.map((x,i)=><tr key={i}><td>W{i+1}</td><td><input type="number" value={x.h||""} onChange={e=>upR(i,{h:+e.target.value})}/></td><td><input type="number" value={x.w||""} onChange={e=>upR(i,{w:+e.target.value})}/></td><td><input type="number" value={x.q||""} onChange={e=>upR(i,{q:+e.target.value})}/></td><td><button className="btn s r" onClick={()=>setRows(rows.filter((_,j)=>j!==i))}>✕</button></td></tr>)}</tbody></table>
  <p><button className="btn g" onClick={()=>setRows([...rows,{h:0,w:0,q:1}])}>+ Add window</button></p>
- <div className="f"><div><label>Saw blade (kerf) mm</label><input type="number" value={k} onChange={e=>setK(+e.target.value)}/></div><div><label>Keep offcuts ≥ (mm)</label><input type="number" value={mo} onChange={e=>setMo(+e.target.value)}/></div><div><label>Extra per piece (weld) mm</label><input type="number" value={al} onChange={e=>setAl(+e.target.value)}/></div><div><label>&nbsp;</label><label><input type="checkbox" checked={use} onChange={e=>setUse(e.target.checked)}/> Use offcut stock first</label></div></div>
+ <div className="f"><div><label>Saw blade (kerf) mm</label><input type="number" value={k} onChange={e=>setK(+e.target.value)}/></div><div><label>Keep offcuts ≥ (mm)</label><input type="number" value={mo} onChange={e=>setMo(+e.target.value)}/></div><div><label>Extra per piece (weld) mm</label><input type="number" value={al} onChange={e=>setAl(+e.target.value)}/></div><div><label>&nbsp;</label><label><input type="checkbox" checked={use} onChange={e=>setUse(e.target.checked)}/> Use offcut stock first</label><div className="spec" style={{maxWidth:300}}>Offcuts are leftover bar pieces from earlier jobs (listed under Offcut stock below). When ticked, pieces are cut from them first, so fewer new bars are used.</div></div></div>
  <button className="btn" onClick={go}>Optimize cutting</button></div>
  {res&&(()=>{
  const R2=res.map((x:any)=>{const bars=fresh(x.opt),kg=bars*x.wt;return{...x,bars,kg,amt:kg*x.rate,offs:x.opt.filter((b:Bin)=>b.src==="Offcut")}});
