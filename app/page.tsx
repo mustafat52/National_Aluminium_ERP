@@ -12,6 +12,7 @@ import RecipesX from "./Recipes";
 import SiteVisitX from "./SiteVisit";
 import JobPickerX from "./JobPicker";
 import SyncBadge from "./SyncBadge";
+import MobileNav from "./MobileNav";
 import {sb} from "./lib/supabase";
 import {Customers,Expenses,Reports,Settings,ActivityLog,Alerts,RecentActivity,DEF} from "./Accounts";
 /** If a screen's file is missing, empty or has no default export, show which one instead of crashing the whole app. */
@@ -135,11 +136,12 @@ export default function App(){
  const nav=(t:string)=>{setTab(t);setView(null);setDq(null)};
  const GR:[string,string,string,[string,string][]][]=[["dash","Dashboard","▦",[]],["enq","Enquiries","✉",[]],["visit","Site visits","◉",[]],["quo","Sales","❐",[]],["cus","Customers","☺",[]],["work","Orders & Production","◈",[["ord","Orders & payments"],["pro","Production board"],["bar","Bar cutting"]]],["cat","Products & Costing","◫",[["prod","Products"],["rates","Rate sheet"],["recipes","Recipes"],["cost","Costing"]]],["acc","Accounts","₹",[["exp","Expenses"],["rep","Reports"]]],["adm","Settings","☰",[["set","Settings"],["act","Activity log"]]]];
  const grp=GR.find(g=>g[0]===tab||g[3].some(x=>x[0]===tab));
- return<><div className="side"><div className="brand"><div className="logo">NG</div><div><b>National Glass</b><small>&amp; Aluminium</small></div></div>
+ const title=(grp&&grp[3].length>1?grp[3].find(x=>x[0]===tab)?.[1]:grp?.[1])||"National Glass";
+  return<><MobileNav GR={GR} tab={tab} title={title} nav={nav}/><div className="side"><div className="brand"><div className="logo">NG</div><div><b>National Glass</b><small>&amp; Aluminium</small></div></div>
  {GR.map(g=><button key={g[0]} className={grp===g?"on":""} onClick={()=>nav(g[3].length?g[3][0][0]:g[0])}><span className="i">{g[2]}</span>{g[1]}</button>)}
  <div className="sp"/><SyncBadge/>{process.env.NEXT_PUBLIC_SEED_DEMO==="1"&&<button onClick={()=>{if(confirm("Reset all demo data?")){localStorage.clear();location.reload()}}}>Reset demo</button>}</div>
- <div className={"main"+(tab==="visit"?"":" ro")}>
- {grp&&grp[3].length>1&&<div className="subtabs noprint">{grp[3].map(([k,n])=><button key={k} className={tab===k?"on":""} onClick={()=>nav(k)}>{n}</button>)}</div>}
+ <div className="main">
+ {grp&&grp[3].length>1&&<div className="subtabs noprint" data-n={grp[3].length}>{grp[3].map(([k,n])=><button key={k} className={tab===k?"on":""} onClick={()=>nav(k)}>{n}</button>)}</div>}
 
  {tab==="dash"&&<><div className="hero"><div><div className="eyebrow">Welcome back</div><h1>Business at a glance</h1><p>{O.length} active orders · {Q.filter(q=>q.status==="Sent").length} quotes awaiting reply · {inr(ordTotal-collected)} to collect</p></div><button className="btn w" onClick={()=>{setDq({...newQ(),no:eNo(),status:"Estimate"});setTab("enq")}}>+ New estimate</button></div>
  <div className="grid">{([["Open enquiries",E.filter(e=>e.status!=="Converted"&&e.status!=="Lost").length,"✉","#2b7bb9"],["Quotations",Qc.length,"❐","#7c5cd6"],["Order value",inr(ordTotal),"◈","#0f9d8a"],["Collected",inr(collected),"✓","#2f9e44"],["Outstanding",inr(ordTotal-collected),"◔","#e8590c"]] as [string,any,string,string][]).map(([a,b,i,c])=><div className="stat" key={a} style={{"--c":c} as any}><span className="ic">{i}</span><small>{a}</small><b>{b}</b></div>)}</div>

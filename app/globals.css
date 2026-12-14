@@ -102,7 +102,7 @@ details>summary{cursor:pointer;font:600 16px var(--hd);letter-spacing:.8px;text-
 .vc{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:14px 0;border-bottom:1px dashed var(--silver)}.vc:last-child{border:0}.vc .rg{font:700 22px var(--hd);color:var(--teal)}
 @media(max-width:900px){.side{inset:auto 0 0 0;width:auto;flex-direction:row;padding:4px 6px;gap:0;overflow-x:auto;overflow-y:hidden;z-index:30}.side .brand,.side .sp,.side>button:last-child{display:none}.side button{flex:1 0 auto;flex-direction:column;gap:2px;font-size:10px;padding:6px 10px;text-align:center}.side button .i{border:0}
 .main{margin-left:0;padding:16px 14px 96px}h1{font-size:25px}.hero{flex-direction:column;align-items:flex-start}.est{bottom:58px}.pgrid{grid-template-columns:1fr}
-.ro input,.ro select,.ro textarea,.ro .btn,.ro button,.ro .nd,.ro .st{pointer-events:none}.ro .subtabs button{pointer-events:auto}.ro:before{content:"View only on mobile. Make changes on the desktop.";display:block;background:#fbf1de;color:#9a5f0b;padding:8px 12px;margin-bottom:14px;font-size:12px;border-left:4px solid var(--bronze)}}
+}
 /* welcome screen */
 .wl{position:fixed;inset:0;z-index:100;display:grid;place-items:center;overflow:hidden;background:radial-gradient(900px 500px at 70% 15%,rgba(31,122,133,.55),transparent 60%),linear-gradient(135deg,#0b1215,#14262c 60%,#0b1215);animation:wlout .7s 3.7s forwards}@keyframes wlout{to{opacity:0;visibility:hidden}}
 .wl:before{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 52%,rgba(255,255,255,.06) 52%,rgba(255,255,255,.06) 62%,transparent 62%,transparent 68%,rgba(255,255,255,.04) 68%,rgba(255,255,255,.04) 72%,transparent 72%)}
@@ -293,3 +293,95 @@ label{font:500 12.5px 'IBM Plex Sans';letter-spacing:.1px;text-transform:none;co
 @media(max-width:900px){.syncb{display:none}.syncb.bad{display:block;position:fixed;top:10px;left:10px;right:64px;z-index:200;margin:0;box-shadow:0 6px 20px rgba(0,0,0,.35)}}
 
 .wlim{grid-column:1/-1;font-size:12.5px;color:#b9793a;font-weight:600}
+
+/* ======================================================================
+   MOBILE v2: phones and small tablets (max 900px)
+   Top bar + 5 bottom tabs + "More" sheet. No sideways scrolling anywhere.
+   ====================================================================== */
+.mbar,.mnav,.msh,.msh-bg{display:none}
+@media(max-width:900px){
+ :root{--mbar:56px;--mnav:62px}
+ body{background:#f3f6f7;font-size:15px}
+ .side,.pwa{display:none!important}
+
+ /* ---- top bar ---- */
+ .mbar{display:flex;position:fixed;top:0;left:0;right:0;z-index:50;height:calc(var(--mbar) + env(safe-area-inset-top));padding:env(safe-area-inset-top) 56px 0 14px;align-items:center;gap:10px;background:#fff;border-bottom:1px solid var(--line)}
+ .mlogo{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#1f7a85,#16545c);color:#fff;font:700 12px var(--hd);display:grid;place-items:center;flex:none;letter-spacing:.5px}
+ .mt{font:600 19px var(--hd);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+ .mst{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--mut);white-space:nowrap;flex:none}.mst i{width:8px;height:8px;border-radius:50%;background:#2f9e44}
+ .mst.busy i{background:#e8a33a}.mst.local i{background:#9aa9b0}.mst.bad{color:#b3382c;font-weight:600}.mst.bad i{background:#c0392b}
+ .usr{z-index:55!important}
+
+ /* ---- bottom tabs ---- */
+ .mnav{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:60;height:calc(var(--mnav) + env(safe-area-inset-bottom));padding:6px 4px env(safe-area-inset-bottom);background:#fff;border-top:1px solid var(--line)}
+ .mnav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;background:none;color:#6b7c84;font:600 11px 'IBM Plex Sans';border-radius:12px;position:relative;min-height:48px;padding:4px 0}
+ .mnav svg{width:23px;height:23px;stroke:currentColor;fill:currentColor;fill-opacity:0;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+ .mnav button:nth-child(5) svg{fill-opacity:1;stroke:none}
+ .mnav button.on{color:var(--teal)}.mnav button.on:before{content:"";position:absolute;top:-7px;width:28px;height:3px;border-radius:0 0 3px 3px;background:var(--teal)}
+
+ /* ---- More sheet ---- */
+ .msh-bg{display:block;position:fixed;inset:0;z-index:56;background:rgba(14,22,27,.42)}
+ .msh{display:block;position:fixed;left:0;right:0;bottom:calc(var(--mnav) + env(safe-area-inset-bottom));z-index:58;background:#fff;border-radius:20px 20px 0 0;padding:6px 16px 18px;max-height:calc(100vh - var(--mbar) - var(--mnav) - 40px);overflow-y:auto;box-shadow:0 -14px 40px rgba(0,0,0,.22)}
+ .msh-t{font:600 12px 'IBM Plex Sans';letter-spacing:.6px;text-transform:uppercase;color:#7a8b94;margin:16px 2px 8px}
+ .msh-g{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+ .msh-g button{display:flex;align-items:center;gap:10px;min-height:54px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:#fff;font:600 14.5px 'IBM Plex Sans';color:var(--ink);text-align:left;line-height:1.2}
+ .msh-g button.on{border-color:var(--teal);background:#eaf5f6;color:var(--teal)}
+ .msh-g .i{width:34px;height:34px;border-radius:10px;background:#eef3f4;display:grid;place-items:center;font-size:16px;flex:none}
+
+ /* ---- page frame ---- */
+ .main{margin:0;max-width:100%;overflow-x:clip;padding:calc(var(--mbar) + env(safe-area-inset-top) + 14px) 16px calc(var(--mnav) + env(safe-area-inset-bottom) + 32px)}
+ .main>h1,.main>.row>h1:first-child,.vt h1{display:none}
+ .main>p.spec{margin-top:0!important}
+ h3{font-size:17px}
+
+ /* ---- section switcher (sub-tabs): equal buttons, never scrolls sideways ---- */
+ .subtabs{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:0 0 14px;padding:0;background:none;border:0;overflow:visible;border-radius:0;width:100%;max-width:100%}
+ .subtabs[data-n="3"]{grid-template-columns:repeat(3,1fr)}
+ .subtabs button{flex:none;min-height:42px;padding:8px 6px;font-size:13.5px;line-height:1.2;text-align:center;white-space:normal;border-radius:11px;border:1px solid var(--line);background:#fff;box-shadow:none;color:var(--ink)}
+ .subtabs button.on{background:var(--teal);border-color:var(--teal);color:#fff}
+
+ /* ---- cards, buttons, forms: one rhythm ---- */
+ .card{padding:16px;margin-bottom:12px;border-radius:16px;overflow:visible}
+ .row{gap:8px;flex-wrap:wrap}
+ .btn{min-height:44px;padding:10px 16px;font-size:15px;border-radius:12px}
+ .btn.s{min-height:40px;padding:8px 14px;font-size:14px;border-radius:10px}
+ .chip{font-size:13px;padding:7px 13px}
+ .f,.g,.g3c,.qb,.two,.og,.op,.pgrid{grid-template-columns:1fr!important;gap:10px}
+ label{font-size:12.5px;margin:10px 0 5px}
+ input,select,textarea{font-size:16px;min-height:46px;border-radius:11px}
+ input[type=checkbox],input[type=radio]{min-height:0;width:20px;height:20px}
+ textarea{min-height:84px}
+
+ /* ---- dashboard ---- */
+ .hero{display:flex;flex-direction:column;align-items:stretch;gap:14px;padding:20px 18px;border-radius:18px}
+ .hero h1{display:block;font-size:24px;padding:0}.hero p{font-size:14px}.hero .btn{width:100%}
+ .grid{grid-template-columns:1fr 1fr;gap:10px}
+ .grid .stat:last-child:nth-child(odd){grid-column:1/-1}
+ .stat{padding:14px 14px 14px 16px}.stat b{font-size:22px}.stat small{font-size:12px}
+
+ /* ---- tables become tidy cards ---- */
+ table[data-stack] tr{padding:12px 14px;border-radius:14px;margin-bottom:10px;box-shadow:0 1px 2px rgba(17,24,28,.05)}
+ table[data-stack] td{padding:7px 0;font-size:14.5px}
+ table[data-stack] td:has(.btn){flex-wrap:wrap;justify-content:flex-start;gap:8px;padding-top:10px}
+ table[data-stack] td:has(.btn):before{display:none}
+ table[data-stack] td input,table[data-stack] td select{min-height:42px}
+
+ /* ---- bars that stick above the bottom tabs ---- */
+ .est,.estbar{bottom:calc(var(--mnav) + env(safe-area-inset-bottom) + 10px)}
+ .jp{width:100%}.sv2 .vt{padding-right:0}
+ .syncb{display:none}
+ .syncb.bad{display:block;position:fixed;top:calc(var(--mbar) + env(safe-area-inset-top) + 8px);left:12px;right:12px;z-index:45;margin:0;box-shadow:0 6px 20px rgba(0,0,0,.28)}
+}
+
+/* mobile v2 fixes */
+@media(max-width:900px){
+ /* a card that only wraps a list of row-cards: let the rows be the cards (no card inside a card) */
+ .card:has(>table[data-stack]){background:none;box-shadow:none;border:0;padding:0;border-radius:0}
+ table[data-stack] td input,table[data-stack] td select{min-width:0!important}
+ table[data-stack] td{min-width:0}
+ .pit .pb{width:100%}.pit .pb .btn:first-child{flex:0 0 56px}.pit .pb .btn:last-child{flex:1}
+ .price .spec .btn{display:inline-flex;min-height:30px;padding:3px 12px;margin-left:6px}
+}
+
+@media(max-width:900px){.vt:has(h1) .sp{display:none}.vt:has(h1) .btn{flex:1}}
+@media print{.doc{zoom:1!important;width:auto!important;max-width:none!important}.mbar,.mnav,.msh,.msh-bg{display:none!important}.main{padding:0!important}}
