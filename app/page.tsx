@@ -10,6 +10,9 @@ import CostModelsX,{NewCalc} from "./CostModels";
 import {resolveModels,variantsOf,rateFor,refRate,limitMsg} from "./lib/costmodel";
 import RecipesX from "./Recipes";
 import SiteVisitX from "./SiteVisit";
+import QuotationDoc from "./QuotationDoc";
+import WinDraw from "./WindowDrawing";
+import {defLay,defMesh,LAYOUTS,Lay,WinSpec} from "./lib/winlayout";
 import JobPickerX from "./JobPicker";
 import SyncBadge from "./SyncBadge";
 import MobileNav from "./MobileNav";
@@ -19,8 +22,8 @@ import {Customers,Expenses,Reports,Settings,ActivityLog,Alerts,RecentActivity,DE
 const need=(n:string,c:any):any=>c||(()=><div className="card" style={{borderLeft:"4px solid #c0392b"}}><b>Missing file or export: {n}</b><div className="spec">The file for “{n}” (app/{n}.tsx) is missing, empty, or has no default export. Copy it again from the latest delivery, save, then stop and restart the dev server.</div></div>);
 const Costing=need("Costing",CostingX),BarCutting=need("BarCutting",BarCuttingX),Production=need("Production",ProductionX),RateSheet=need("RateSheet",RateSheetX),CostModels=need("CostModels",CostModelsX),Recipes=need("Recipes",RecipesX),SiteVisit=need("SiteVisit",SiteVisitX),JobPicker=need("JobPicker",JobPickerX);
 type Unit="sqft"|"rft"|"pc";
-type P={id:string;name:string;cat:string;series:string;glass:string;finish:string;unit:Unit;rate:number;minArea:number;desc:string;recipe?:string};
-type L={pid:string;name:string;spec:string;unit:Unit;minArea:number;rate:number;ov:boolean;w:number;h:number;qty:number;add:string[];custom?:boolean;uom?:string;mv?:string};
+type P={id:string;name:string;cat:string;series:string;glass:string;finish:string;unit:Unit;rate:number;minArea:number;desc:string;recipe?:string;lay?:string;prof?:string;acc?:string};
+type L={pid:string;name:string;spec:string;unit:Unit;minArea:number;rate:number;ov:boolean;w:number;h:number;qty:number;add:string[];custom?:boolean;uom?:string;mv?:string;lay?:string;mesh?:boolean;bf?:number;hinge?:string;loc?:string;gl?:string;sys?:string;rem?:string};
 type Q={enq?:string;id:string;no:string;date:string;name:string;phone:string;email:string;addr:string;site:string;dim:"in"|"mm";lines:L[];disc:number;valid:number;status:string;ver:number;subject?:string;terms?:string[];note?:string;gst?:boolean;gstRate?:number;gstType?:string};
 type En={id:string;name:string;phone:string;src:string;req:string;status:string;date:string};
 type Pay={amt:number;date:string;mode:string;note:string};
@@ -100,6 +103,8 @@ return<svg viewBox="0 0 120 90" className="win"><defs><linearGradient id="gl" x1
 {k==="d"&&<rect x="20" y="20" width="80" height="50" fill="none" stroke="#fff" strokeWidth="2" opacity=".8"/>}{k==="w"&&<><line x1="40" y1="12" x2="40" y2="78" stroke="#fff" strokeWidth="3" opacity=".7"/><line x1="80" y1="12" x2="80" y2="78" stroke="#fff" strokeWidth="3" opacity=".7"/></>}
 <path d="M18 74 L50 16 L60 16 L28 74Z" fill="#fff" opacity=".35"/></svg>};
 const Fld=({l,children}:{l:string;children:React.ReactNode})=><div><label>{l}</label>{children}</div>;
+/** What a quotation line looks like as a drawing (sizes in mm). */
+const wspec=(l:L,dim:"in"|"mm"):WinSpec=>{const f=dim==="mm"?1:25.4,lay=(l.lay as Lay)||defLay(l.name);return{lay,W:Math.round(l.w*f)||1000,H:Math.round(l.h*f)||1000,panels:2,mesh:lay==="slider"?(l.mesh??defMesh(l.name)):false,bf:l.bf||0,hinge:l.hinge==="R"?"R":"L",toughened:/tough/i.test(l.gl||"")}};
 
 export default function App(){
  const[tab,setTab]=useState("dash");
@@ -131,7 +136,7 @@ export default function App(){
  const calcCard=(p:P)=>{const vs=variantsOf(p.id,MODL);const r=refRate(vs[0]);return<><b>{inr(r.rate)}</b><small> / sq ft at {r.h}×{r.w} ft</small>{!hideNote&&<div className="spec">From the cost calculator. Smaller windows cost more per sq ft, bigger ones less; the exact rate is worked out for the size you quote. <button className="btn s g" style={{padding:"1px 9px",marginLeft:4}} onClick={()=>setHideNote(true)}>Hide</button></div>}{vs.slice(1).map(v=><div className="spec" key={v.id}>{v.label}: <span style={{fontWeight:600,color:"#1d2a30"}}>{inr(refRate(v).rate)}</span> / sq ft at {refRate(v).h}×{refRate(v).w} ft</div>)}</>};
  const fixL=(l:L,dim:"in"|"mm"):L=>{const pr=P.find(x=>x.id===l.pid);if(!pr||l.custom||l.ov)return l;const vs=variantsOf(pr.id,MODL);if(!vs.length)return l;const m=vs.find(v=>v.id===l.mv)||vs[0],f=dim==="mm"?1/25.4:1,r=(v:number)=>Math.ceil(v*f/3)*3/12;return{...l,mv:m.id,rate:rateFor(m,l.h>0?r(l.h):4,l.w>0?r(l.w):5)}};
  const nxt=()=>{const n=Q.filter(q=>q.no.startsWith("NGA/")).map(q=>+(q.no.split("/").pop()||0));return "NGA/"+fy(new Date())+"/"+(Math.max(+(S.qstart||138)-1,...n)+1)};
- const newQ=(e?:En):Q=>({id:uid(),no:nxt(),date:today(),name:e?.name||"",phone:e?.phone||"",email:"",addr:"",site:"",dim:"in",lines:[],disc:0,valid:15,status:"Draft",ver:1});
+ const newQ=(e?:En):Q=>({id:uid(),no:nxt(),date:today(),name:e?.name||"",phone:e?.phone||"",email:"",addr:"",site:"",dim:"mm",lines:[],disc:0,valid:15,status:"Draft",ver:1});
  const collected=O.reduce((s,o)=>s+o.pay.reduce((a,p)=>a+p.amt,0),0),ordTotal=O.reduce((s,o)=>s+o.total,0);
  const nav=(t:string)=>{setTab(t);setView(null);setDq(null)};
  const GR:[string,string,string,[string,string][]][]=[["dash","Dashboard","▦",[]],["enq","Enquiries","✉",[]],["visit","Site visits","◉",[]],["quo","Sales","❐",[]],["cus","Customers","☺",[]],["work","Orders & Production","◈",[["ord","Orders & payments"],["pro","Production board"],["bar","Bar cutting"]]],["cat","Products & Costing","◫",[["prod","Products"],["rates","Rate sheet"],["recipes","Recipes"],["cost","Costing"]]],["acc","Accounts","₹",[["exp","Expenses"],["rep","Reports"]]],["adm","Settings","☰",[["set","Settings"],["act","Activity log"]]]];
@@ -186,7 +191,10 @@ export default function App(){
  <Fld l="Pricing unit"><select value={ed.unit} onChange={x=>setEd({...ed,unit:x.target.value as Unit})}><option value="sqft">per sq ft</option><option value="rft">per running ft</option><option value="pc">per piece</option></select></Fld>
  <Fld l="Rate (₹)"><input type="number" value={ed.rate} onChange={x=>setEd({...ed,rate:+x.target.value})}/></Fld>
  <Fld l="Min area (sq ft)"><input type="number" value={ed.minArea} onChange={x=>setEd({...ed,minArea:+x.target.value})}/></Fld></div>
- <Fld l="Description"><textarea rows={2} value={ed.desc} onChange={x=>setEd({...ed,desc:x.target.value})}/></Fld><br/>
+ <Fld l="Description"><textarea rows={2} value={ed.desc} onChange={x=>setEd({...ed,desc:x.target.value})}/></Fld>
+ <div className="f" style={{marginTop:10}}><Fld l="Window layout (for drawings)"><select value={ed.lay||""} onChange={x=>setEd({...ed,lay:x.target.value})}><option value="">Automatic from the name</option>{LAYOUTS.map(a=><option key={a.id} value={a.id}>{a.label}</option>)}</select></Fld></div>
+ <div className="f" style={{marginTop:10}}><Fld l="Profile list on quotation (one per line, e.g. Track : 3 Track Horizontal 116Mm X 45Mm)"><textarea rows={5} value={ed.prof||""} onChange={x=>setEd({...ed,prof:x.target.value})}/></Fld>
+ <Fld l="Accessories on quotation (one per line, e.g. Handle color : BLACK)"><textarea rows={5} value={ed.acc||""} onChange={x=>setEd({...ed,acc:x.target.value})}/></Fld></div><br/>
  <button className="btn" onClick={()=>{if(!ed.name)return;setP(P.some(p=>p.id===ed.id)?P.map(p=>p.id===ed.id?ed:p):[...P,ed]);setEd(null)}}>Save product</button> <button className="btn g" onClick={()=>setEd(null)}>Cancel</button></div>}
  <div className="row">{["All","Windows","Doors","Partitions","Interiors","Profiles","Glass"].map(c=><button key={c} className={"chip"+(fc===c?" on":"")} onClick={()=>setFc(c)}>{c}</button>)}</div>
  <div className="pgrid">{P.filter(p=>fc==="All"||p.cat===fc).map(p=><div className="pcard" key={p.id}><div className="art"><Win n={p.name}/><span className="tag">{p.cat}</span></div><div className="pb"><h3>{p.name}</h3><div className="spec">{p.desc}</div><div className="chips">{[p.series,p.glass,p.finish].filter(x=>x&&x!=="-").map(x=><span key={x}>{x}</span>)}</div>
@@ -205,7 +213,7 @@ export default function App(){
  <div className="card"><table><thead><tr><th>No.</th><th>Customer</th><th>Date</th><th>Total</th><th>Work stage</th><th></th></tr></thead><tbody>
  {Qs.map(q=>{const o=O.find(x=>x.no===oNo(q.no));return<tr key={q.id}><td>{q.no} <span className="tag">v{q.ver}</span></td><td>{q.name}</td><td>{q.date}</td><td>{inr(tot(q).total)}</td><td><span className="tag" style={{background:"#e1f2e6",color:"#1d6b35"}}>{o?STAGES[o.stage]:"–"}</span></td><td><button className="btn s g" onClick={()=>setView(q)}>View / Print</button> <button className="btn s" onClick={()=>setTab("ord")}>Open order →</button></td></tr>})}</tbody></table>{!Qs.length&&<p className="spec">Nothing here yet. A quotation moves here once it is accepted and work has started (converted to an order).</p>}</div></>}
  {(tab==="quo"||tab==="enq")&&dq&&(()=>{const q=dq,t=tot(q),ex=Q.some(x=>x.id===q.id),isEst=q.status==="Estimate",set=(k:string,v:any)=>setDq({...q,[k]:v}),upL=(i:number,p:Partial<L>)=>set("lines",q.lines.map((l,j)=>j===i?fixL({...l,...p},q.dim):l));
- const pick=(i:number,id:string)=>{const p=P.find(x=>x.id===id);if(p)upL(i,{pid:p.id,name:p.name,spec:specOf(p),unit:p.unit,minArea:p.minArea,rate:p.rate,ov:false})};
+ const pick=(i:number,id:string)=>{const p=P.find(x=>x.id===id);if(p)upL(i,{pid:p.id,name:p.name,spec:specOf(p),unit:p.unit,minArea:p.minArea,rate:p.rate,ov:false,lay:(p.lay as any)||defLay(p.name),mesh:defMesh(p.name),bf:0})};
  const f=q.dim==="mm"?1/25.4:1,rd=(v:number)=>Math.ceil(v*f/3)*3,okL=q.lines.filter(l=>l.custom?(!!l.name&&l.rate>0):(l.pid&&l.w>0&&l.h>0)),noRate=okL.filter(l=>!l.custom&&!(l.rate>0)),blocked=!q.name||!okL.length||noRate.length>0,area=okL.reduce((s,l)=>s+calc(l,q.dim).bill*l.qty,0);
  const cs=okL.filter(l=>!l.custom&&P.find(x=>x.id===l.pid)?.recipe==="upvc80-25t").map(l=>({cost:run([{h:l.h*(q.dim==="mm"?1:25.4),w:l.w*(q.dim==="mm"?1:25.4),q:l.qty}],RC,false).cost,amt:calc(l,q.dim).amt})),cc=cs.reduce((s,x)=>s+x.cost,0),ca=cs.reduce((s,x)=>s+x.amt,0);
  return<><div className="row"><div><span className="eyebrow" style={{color:"#b9793a"}}>{isEst?(ex?"Revising estimate":"New estimate"):ex?"Revising quotation":"New quotation"}</span><h1 style={{margin:0}}>{q.no} {!isEst&&<span className="tag">v{q.ver}</span>}</h1></div></div>
@@ -220,10 +228,17 @@ export default function App(){
  <div className="qin"><Fld l="Quantity"><input type="number" step="any" value={l.qty||""} onChange={x=>upL(i,{qty:+x.target.value})}/></Fld><Fld l="Unit"><select value={l.uom||"nos"} onChange={x=>upL(i,{uom:x.target.value})}>{["sqft","rft","nos","trip","lot","sheet","set","kg"].map(u=><option key={u}>{u}</option>)}</select></Fld><Fld l="Rate ₹"><input type="number" step="any" value={l.rate||""} onChange={x=>upL(i,{rate:+x.target.value})}/></Fld><Fld l="Amount"><b style={{fontSize:22}}>{inr(c.amt)}</b></Fld></div></div></div>;return<div className="ql" key={i}><div className="qh"><span className="qn2">{i+1}</span>
  <select value={l.pid} onChange={x=>pick(i,x.target.value)}><option value="">Select product…</option>{P.map(p=><option key={p.id} value={p.id}>{p.name}{hasCalc(p)?" — calculated by size":p.rate>0?" — "+inr(p.rate)+"/"+(p.unit==="sqft"?"sqft":p.unit==="rft"?"rft":"pc"):" — rate pending"}</option>)}</select>
  <button className="btn s r" onClick={()=>set("lines",q.lines.filter((_,j)=>j!==i))}>Remove</button></div>
- {l.pid?<div className="qbody"><div className="qa"><Win n={l.name}/><div><b style={{fontSize:16}}>{l.name}</b><div className="spec">{l.spec}</div></div></div>
+ {l.pid?<div className="qbody"><div className="qa"><div style={{width:170,flex:"none"}}><WinDraw id={"ed"+i} spec={wspec(l,q.dim)} max={170}/></div><div><b style={{fontSize:16}}>{l.name}</b><div className="spec">{l.spec}</div></div></div>
  <div className="qin"><Fld l={`Width (${q.dim})`}><input type="number" value={l.w||""} onChange={x=>upL(i,{w:+x.target.value})}/></Fld><Fld l={`Height (${q.dim})`}><input type="number" value={l.h||""} onChange={x=>upL(i,{h:+x.target.value})}/></Fld>
  <Fld l="Quantity"><input type="number" min={1} value={l.qty} onChange={x=>upL(i,{qty:Math.max(1,+x.target.value)})}/></Fld>
  <Fld l={l.ov?"Special rate ₹":"Rate ₹ (locked)"}><input type="number" disabled={!l.ov} value={l.rate} onChange={x=>upL(i,{rate:+x.target.value})}/></Fld></div>
+ <div className="qin" style={{gridTemplateColumns:"repeat(auto-fit,minmax(140px,1fr))"}}><Fld l="Location"><input value={l.loc||""} placeholder="Hall, Bedroom 1…" onChange={x=>upL(i,{loc:x.target.value})}/></Fld>
+ <Fld l="Window layout (drawing)"><select value={l.lay||defLay(l.name)} onChange={x=>upL(i,{lay:x.target.value})}>{LAYOUTS.map(a=><option key={a.id} value={a.id}>{a.label}</option>)}</select></Fld>
+ {(l.lay||defLay(l.name))==="slider"&&<Fld l="Mesh shutter"><select value={(l.mesh??defMesh(l.name))?"y":"n"} onChange={x=>upL(i,{mesh:x.target.value==="y"})}><option value="y">With mesh</option><option value="n">No mesh</option></select></Fld>}
+ {(l.lay||defLay(l.name))!=="fixed"&&<Fld l="Bottom fixed height (mm)"><input type="number" value={l.bf||""} placeholder="none" onChange={x=>upL(i,{bf:+x.target.value})}/></Fld>}
+ {(l.lay||defLay(l.name))==="casement"&&<Fld l="Hinge side"><select value={l.hinge||"L"} onChange={x=>upL(i,{hinge:x.target.value})}><option value="L">Left</option><option value="R">Right</option></select></Fld>}
+ <Fld l="Glass (blank = product's)"><input value={l.gl||""} placeholder={P.find(x=>x.id===l.pid)?.glass||""} onChange={x=>upL(i,{gl:x.target.value})}/></Fld>
+ <Fld l="Remarks"><input value={l.rem||""} onChange={x=>upL(i,{rem:x.target.value})}/></Fld></div>
  {l.pid&&!(l.rate>0)&&<div className="spec" style={{color:"#b3382c",margin:"8px 0",fontWeight:600}}>⚠ No rate set for this product. Add one in Products &amp; Costing → Rate sheet, or tick “Special rate” and type a rate here.</div>}
  {(()=>{const vs=variantsOf(l.pid,MODL),mm=vs.find(v=>v.id===l.mv)||vs[0],msg=mm?limitMsg(mm,l.h,l.w,q.dim):"";return msg?<div className="spec" style={{color:"#b9793a",margin:"6px 0",fontWeight:600}}>⚠ {msg} You can still quote it, but check with the factory first.</div>:null})()}
  {(()=>{const vs=variantsOf(l.pid,MODL);return vs.length>1?<div className="tgs"><span className="spec" style={{alignSelf:"center"}}>Variant</span>{vs.map(v=><button key={v.id} className={"tg"+((l.mv||vs[0].id)===v.id?" on":"")} onClick={()=>upL(i,{mv:v.id})}>{v.label}</button>)}</div>:null})()}
@@ -250,28 +265,9 @@ export default function App(){
  <button className="btn w full" disabled={blocked} style={{opacity:blocked?.5:1}} onClick={()=>toQuote(q)}>Convert to quotation →</button></>:<button className="btn full" disabled={blocked} style={{opacity:blocked?.5:1}} onClick={()=>{setQ(ex?Q.map(x=>x.id===q.id?{...q,ver:q.ver+1}:x):[...Q,q]);setDq(null)}}>{ex?"Save as v"+(q.ver+1):"Save quotation"}</button>}
  <button className="btn g full" onClick={()=>setDq(null)}>Cancel</button>{(!q.name||!okL.length)&&<p className="spec">Enter a customer name and at least one item with a size to save.</p>}{noRate.length>0&&<p className="spec" style={{color:"#b3382c",fontWeight:600}}>{noRate.length} item{noRate.length>1?"s have":" has"} no rate, so the total would be wrong. {isEst?"You can save this estimate and finish it later, but it cannot become a quotation until every item has a rate.":"Set a rate to save."}</p>}</div></aside></div></>})()}
 
- {(tab==="quo"||tab==="enq")&&view&&(()=>{const q=view,t=tot(q),f2=(n:number)=>n.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2}),U:any={sqft:"sqft",rft:"rft",pc:"nos"},rows:any[]=[];
- q.lines.forEach(l=>{if(l.custom){if(l.name)rows.push({d:l.name,pre:1,qty:l.qty,u:l.uom||"nos",r:l.rate,a:l.qty*l.rate});return}if(!l.pid)return;const c=calc(l,q.dim),ad=l.add.map(a=>({a,v:ADD[a]*c.bill*l.qty})),base=c.amt-ad.reduce((s,x)=>s+x.v,0);
-  rows.push({d:l.name,s:l.spec,n:"Size : "+l.w+" x "+l.h+" "+q.dim+" × "+l.qty+" nos",qty:l.unit==="sqft"?c.bill*l.qty:l.unit==="rft"?base/(l.rate||1):l.qty,u:U[l.unit],r:l.rate,a:base});
-  ad.forEach(x=>rows.push({d:x.a+" (add-on)",qty:c.bill*l.qty,u:"sqft",r:ADD[x.a],a:x.v}))});
- rows.forEach((r,i)=>r.no=i+1);const pad=[...rows];while(pad.length<8)pad.push({blank:1});
- const terms=(q.terms??TL(S.terms)).filter((x:string)=>x.trim()),w=wd(Math.round(t.total)),words=w.charAt(0)+w.slice(1).toLowerCase()+" only.";
- const msg="Dear "+q.name+",\n\nPlease find quotation "+q.no+" for "+inr(t.total)+".\n\n– "+S.name;
+ {(tab==="quo"||tab==="enq")&&view&&(()=>{const q=view,t=tot(q),msg="Dear "+q.name+",\n\nPlease find quotation "+q.no+" for "+inr(t.total)+".\n\n– "+S.name;
  return<><div className="row noprint"><button className="btn g" onClick={()=>setView(null)}>← Back</button><div className="sp"/><button className="btn" onClick={()=>{logEvent("printed","quotation "+q.no,"share");window.print()}}>Download PDF / Print</button><a className="btn g" style={{textDecoration:"none"}} target="_blank" onClick={()=>logEvent("shared","quotation "+q.no+" on WhatsApp","share")} href={"https://wa.me/91"+q.phone.replace(/\D/g,"")+"?text="+encodeURIComponent(msg)}>WhatsApp</a>{q.email&&<a className="btn g" style={{textDecoration:"none"}} onClick={()=>logEvent("shared","quotation "+q.no+" by email","share")} href={"mailto:"+q.email+"?subject="+encodeURIComponent("Quotation "+q.no+" – "+S.name)+"&body="+encodeURIComponent(msg)}>Email</a>}</div>
- <div className="nq">{S.headImg?<img className="nq-img" alt="" src={S.headImg}/>:<><div className="nq-hd"><div className="br"><b>N</b>ATIONAL<small>GLASS &amp; ALUMINIUM · {S.tagline}</small></div><p><b>PROJECTS UNDERTAKEN:</b> {S.projects}</p></div><div className="nq-ad">📍 {S.addr}</div></>}
- <div className="nq-top"><span className="r">QUOTATION</span><span style={{textAlign:"right"}}>Q NO. : <span className="r">{q.no}</span><br/><span className="d">DATE : {q.date.split("-").reverse().join("-")}</span></span></div>
- <div className="nq-to">To,<br/>{q.name}.<br/>{q.addr}<br/>Dear sir,<div style={{fontSize:16,margin:"4px 0 2px"}}>{q.subject??"We are pleased to submit our best quotation for ;"}</div></div>
- <table className="nq-t">{CG([6,48,10,8,12,16])}<thead><tr><th>S.no</th><th>Description</th><th>QTY</th><th>UOM</th><th>RATE</th><th>AMOUNT</th></tr></thead><tbody>
- {pad.map((r:any,i:number)=>r.blank?<tr key={i} className="bl"><td/><td/><td/><td/><td/><td/></tr>:<tr key={i}><td>{r.no}</td><td className="l" style={{whiteSpace:"pre-line"}}><span style={{fontWeight:r.pre?"normal":"bold"}}>{r.d}</span>{r.s&&<div className="sm">{r.s}</div>}{r.n&&<div className="sm">{r.n}</div>}</td><td>{f2(r.qty)}</td><td className="c">{r.u}</td><td>{f2(r.r)}</td><td>{f2(r.a)}</td></tr>)}
- {q.disc>0&&<tr><td/><td className="rr">Less : discount ({q.disc}%)</td><td/><td/><td/><td>− {f2(t.d)}</td></tr>}
- <tr className="tv"><td colSpan={4} className="l"><i>TERMS :</i></td><td className="c">TAXABLE VALUE</td><td>₹ {f2(t.taxable)}</td></tr>
- {q.gst&&(q.gstType==="igst"?[["IGST @ "+(q.gstRate??18)+"%",t.gst]]:[["CGST @ "+(q.gstRate??18)/2+"%",t.gst/2],["SGST @ "+(q.gstRate??18)/2+"%",t.gst/2]]).map(([a,b]:any)=><tr key={a} className="tv"><td colSpan={4} className="l"/><td className="c">{a}</td><td>₹ {f2(b)}</td></tr>)}
- {q.gst&&<tr className="tv"><td colSpan={4} className="l"/><td className="c">GRAND TOTAL</td><td>₹ {f2(t.total)}</td></tr>}
- {terms.map((x:string,i:number)=><tr key={i} className="tv"><td><i>{i+1}</i></td><td colSpan={3} className="l"><i>{x}</i></td><td/><td/></tr>)}
- <tr><td colSpan={6} className="l"><i style={{fontSize:12,fontWeight:"bold"}}>Amount in words : {words}</i></td></tr>
- {q.note&&<tr><td colSpan={6} className="l" style={{fontSize:12}}>Note : {q.note}</td></tr>}
- <tr><td colSpan={3} className="wait">{S.closing}</td><td colSpan={3} className="sg l"><div>For {String(S.name).replace("&","AND").toUpperCase()}</div>{S.sign?<img src={S.sign} alt="" style={{height:46,display:"block",margin:"4px 0"}}/>:<div style={{height:46}}/>}<div>{S.role}</div></td></tr></tbody></table>
- {S.footImg?<img className="nq-img" alt="" src={S.footImg}/>:<div className="nq-ft"><div>📞 {S.phone}</div><div style={{textAlign:"center"}}>GSTIN: {S.gstin}<br/>MSME : {S.msme}</div><div>✉ {S.email}</div></div>}</div></>})()}
+ <QuotationDoc q={q} t={t} S={S} P={P} calc={calc}/></>})()}
 
  {tab==="ord"&&<><div className="row"><h1 style={{margin:0}}>Orders &amp; payments</h1><div className="sp"/>{O.length>0&&<JobPicker O={O} sel={curO?.id||""} onSel={setOSel} qOf={qOf}/>}</div>{!O.length&&<div className="card">Accept a quotation, then use “Convert to order”.</div>}
  {(curO?[curO]:[]).map(o=>{const paid=o.pay.reduce((s,p)=>s+p.amt,0),bal=o.total-paid,pc=o.total?Math.round(paid*100/o.total):0,upd=(p:Partial<Or>)=>setO(O.map(x=>x.id===o.id?{...x,...p}:x));
