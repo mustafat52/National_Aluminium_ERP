@@ -12,6 +12,7 @@ import RecipesX from "./Recipes";
 import SiteVisitX from "./SiteVisit";
 import QuotationDoc from "./QuotationDoc";
 import Collections from "./Collections";
+import Orders from "./Orders";
 import WinDraw from "./WindowDrawing";
 import {defLay,defMesh,LAYOUTS,Lay,WinSpec} from "./lib/winlayout";
 import JobPickerX from "./JobPicker";
@@ -120,9 +121,9 @@ export default function App(){
  const lk=(q:Q)=>q.enq||(q.name?E.find(e=>e.name.trim().toLowerCase()===q.name.trim().toLowerCase())?.id:undefined);
  const badRate=(q:Q)=>q.lines.some(l=>!l.custom&&!!l.pid&&l.w>0&&l.h>0&&!(l.rate>0));
  const worked=(q:Q)=>q.status==="Accepted"&&O.some(o=>o.no===oNo(q.no)),Qs=Q.filter(worked);
- const startWork=(q:Q)=>{setO([...O,{id:uid(),no:oNo(q.no),name:q.name,total:tot(q).total,stage:0,pay:[],date:today(),lines:q.lines.filter(l=>!l.custom),ist:q.lines.filter(l=>!l.custom).map(()=>0),dim:q.dim,site:q.site,phone:q.phone,addr:q.addr}]);setTab("ord")};
+ const startWork=(q:Q)=>{const nid=uid();setOSel(nid);setOOpen(true);setO([...O,{id:nid,no:oNo(q.no),name:q.name,total:tot(q).total,stage:0,pay:[],date:today(),lines:q.lines.filter(l=>!l.custom),ist:q.lines.filter(l=>!l.custom).map(()=>0),dim:q.dim,site:q.site,phone:q.phone,addr:q.addr}]);setTab("ord")};
  const ES=["New","Site visit","Estimate","Converted","Lost"],enSt=(e:En)=>e.status==="Quoted"?"Estimate":e.status;
- const[ef,setEf]=useState("All"),[oSel,setOSel]=useState("");
+ const[ef,setEf]=useState("All"),[oSel,setOSel]=useState(""),[oOpen,setOOpen]=useState(false);
  const qOf=(o:{no:string})=>Q.find(q=>oNo(q.no)===o.no)?.no||"";
  const curO=O.find(o=>o.id===oSel)||O.find(o=>o.stage<10)||O[0];
  const eNo=()=>{const n=Q.filter(q=>q.no.startsWith("EST-")).map(q=>+q.no.slice(4)||0);return "EST-"+(Math.max(1000,...n)+1)};
@@ -139,7 +140,7 @@ export default function App(){
  const nxt=()=>{const n=Q.filter(q=>q.no.startsWith("NGA/")).map(q=>+(q.no.split("/").pop()||0));return "NGA/"+fy(new Date())+"/"+(Math.max(+(S.qstart||138)-1,...n)+1)};
  const newQ=(e?:En):Q=>({id:uid(),no:nxt(),date:today(),name:e?.name||"",phone:e?.phone||"",email:"",addr:"",site:"",dim:"mm",lines:[],disc:0,valid:15,status:"Draft",ver:1});
  const collected=O.reduce((s,o)=>s+o.pay.reduce((a,p)=>a+p.amt,0),0),ordTotal=O.reduce((s,o)=>s+o.total,0);
- const nav=(t:string)=>{setTab(t);setView(null);setDq(null)};
+ const nav=(t:string)=>{if(t==="ord")setOOpen(false);setTab(t);setView(null);setDq(null)};
  const GR:[string,string,string,[string,string][]][]=[["dash","Dashboard","▦",[]],["enq","Enquiries","✉",[]],["visit","Site visits","◉",[]],["quo","Sales","❐",[]],["cus","Customers","☺",[]],["col","Collections","☷",[]],["work","Orders & Production","◈",[["ord","Orders & payments"],["pro","Production board"],["bar","Bar cutting"]]],["cat","Products & Costing","◫",[["prod","Products"],["rates","Rate sheet"],["recipes","Recipes"],["cost","Costing"]]],["acc","Accounts","₹",[["exp","Expenses"],["rep","Reports"]]],["adm","Settings","☰",[["set","Settings"],["act","Activity log"]]]];
  const grp=GR.find(g=>g[0]===tab||g[3].some(x=>x[0]===tab));
  const title=(grp&&grp[3].length>1?grp[3].find(x=>x[0]===tab)?.[1]:grp?.[1])||"National Glass";
@@ -212,7 +213,7 @@ export default function App(){
 
  {tab==="quo"&&!dq&&!view&&<><h1>Sales</h1><p className="spec" style={{marginTop:-8}}>Accepted quotations whose work has started. Drafts and quotations waiting for an answer are in Enquiries.</p><div className="row"><button className="btn g" onClick={()=>setTab("enq")}>Go to Enquiries</button></div>
  <div className="card"><table><thead><tr><th>No.</th><th>Customer</th><th>Date</th><th>Total</th><th>Work stage</th><th></th></tr></thead><tbody>
- {Qs.map(q=>{const o=O.find(x=>x.no===oNo(q.no));return<tr key={q.id}><td>{q.no} <span className="tag">v{q.ver}</span></td><td>{q.name}</td><td>{q.date}</td><td>{inr(tot(q).total)}</td><td><span className="tag" style={{background:"#e1f2e6",color:"#1d6b35"}}>{o?STAGES[o.stage]:"–"}</span></td><td><button className="btn s g" onClick={()=>setView(q)}>View / Print</button> <button className="btn s" onClick={()=>setTab("ord")}>Open order →</button></td></tr>})}</tbody></table>{!Qs.length&&<p className="spec">Nothing here yet. A quotation moves here once it is accepted and work has started (converted to an order).</p>}</div></>}
+ {Qs.map(q=>{const o=O.find(x=>x.no===oNo(q.no));return<tr key={q.id}><td>{q.no} <span className="tag">v{q.ver}</span></td><td>{q.name}</td><td>{q.date}</td><td>{inr(tot(q).total)}</td><td><span className="tag" style={{background:"#e1f2e6",color:"#1d6b35"}}>{o?STAGES[o.stage]:"–"}</span></td><td><button className="btn s g" onClick={()=>setView(q)}>View / Print</button> <button className="btn s" onClick={()=>{if(o){setOSel(o.id);setOOpen(true)}setTab("ord")}}>Open order →</button></td></tr>})}</tbody></table>{!Qs.length&&<p className="spec">Nothing here yet. A quotation moves here once it is accepted and work has started (converted to an order).</p>}</div></>}
  {(tab==="quo"||tab==="enq")&&dq&&(()=>{const q=dq,t=tot(q),ex=Q.some(x=>x.id===q.id),isEst=q.status==="Estimate",set=(k:string,v:any)=>setDq({...q,[k]:v}),upL=(i:number,p:Partial<L>)=>set("lines",q.lines.map((l,j)=>j===i?fixL({...l,...p},q.dim):l));
  const pick=(i:number,id:string)=>{const p=P.find(x=>x.id===id);if(p)upL(i,{pid:p.id,name:p.name,spec:specOf(p),unit:p.unit,minArea:p.minArea,rate:p.rate,ov:false,lay:(p.lay as any)||defLay(p.name),mesh:defMesh(p.name),bf:0})};
  /** Another size of the same product: copies product, rate, options and add-ons; size, qty and location start fresh. */
@@ -279,17 +280,7 @@ export default function App(){
  return<><div className="row noprint"><button className="btn g" onClick={()=>setView(null)}>← Back</button><div className="sp"/><button className="btn" onClick={()=>{logEvent("printed","quotation "+q.no,"share");window.print()}}>Download PDF / Print</button><a className="btn g" style={{textDecoration:"none"}} target="_blank" onClick={()=>logEvent("shared","quotation "+q.no+" on WhatsApp","share")} href={"https://wa.me/91"+q.phone.replace(/\D/g,"")+"?text="+encodeURIComponent(msg)}>WhatsApp</a>{q.email&&<a className="btn g" style={{textDecoration:"none"}} onClick={()=>logEvent("shared","quotation "+q.no+" by email","share")} href={"mailto:"+q.email+"?subject="+encodeURIComponent("Quotation "+q.no+" – "+S.name)+"&body="+encodeURIComponent(msg)}>Email</a>}</div>
  <QuotationDoc q={q} t={t} S={S} P={P} calc={calc}/></>})()}
 
- {tab==="ord"&&<><div className="row"><h1 style={{margin:0}}>Orders &amp; payments</h1><div className="sp"/>{O.length>0&&<JobPicker O={O} sel={curO?.id||""} onSel={setOSel} qOf={qOf}/>}</div>{!O.length&&<div className="card">Accept a quotation, then use “Convert to order”.</div>}
- {(curO?[curO]:[]).map(o=>{const paid=o.pay.reduce((s,p)=>s+p.amt,0),bal=o.total-paid,pc=o.total?Math.round(paid*100/o.total):0,upd=(p:Partial<Or>)=>setO(O.map(x=>x.id===o.id?{...x,...p}:x));
- const st=o.stage,nxt=STAGES[st+1],phase=(i:number)=>i<2?0:i<7?1:2,PH=[["Order",2],["Factory",5],["Site",4]] as [string,number][],IST=["Pending","Cutting","Fabrication","Glazing","QC","Ready","Dispatched","Installed"];
- return<div className="oc" key={o.id}><div className="oh"><div><div className="onum">{o.no}</div><div className="ocust">{o.name}</div><div className="spec" style={{color:"#9fb3bb"}}>{o.site||"—"}{o.phone?" · "+o.phone:""}</div></div><div className="sp"/><span className={"ostat "+(st>=10?"sdone":st>=7?"ssite":st>=2?"sfac":"")}>{st>=10?"Completed":st>=7?"Delivery & installation":st>=2?"In production":"Confirmed"}</span></div>
- <div className="ob"><div className="og"><div className="omoney"><div className="ring" style={{"--p":pc} as any}><div><b>{pc}%</b><small>paid</small></div></div>
- <div className="otiles"><div><small>Order total</small><b>{inr(o.total)}</b></div><div><small>Received</small><b style={{color:"#1e7a38"}}>{inr(paid)}</b></div><div><small>Balance</small><b style={{color:bal>0?"#c0392b":"#1e7a38"}}>{inr(bal)}</b></div></div></div>
- <div><div className="otrack">{PH.map(([n,c],p)=><div className="ph" key={n} style={{flex:c}}><div className="phn">{n}</div><div className="phs">{STAGES.map((s,i)=>phase(i)===p&&<div key={s} className={"nd "+(i<st?"done":i===st?"cur":"")} onClick={()=>upd({stage:i})}><i>{i<st?"✓":i+1}</i><span>{s}</span></div>)}</div></div>)}</div>
- {nxt&&<div className="row" style={{marginTop:14,marginBottom:0}}><span className="spec">Current stage: <b>{STAGES[st]}</b></span><div className="sp"/><button className="btn s" onClick={()=>upd({stage:st+1})}>Move to {nxt} →</button></div>}</div></div>
- {(o.lines||[]).length>0&&<div><h3>Items ({o.lines.length})</h3><div className="oitems">{o.lines.map((l,i)=><div className="oi" key={i}><Win n={l.name}/><div><b>{l.name}</b><div className="spec">{l.w}×{l.h} {o.dim||"in"} · ×{l.qty}</div><span className="tag">{IST[(o.ist||[])[i]||0]}</span></div></div>)}</div></div>}
- <div><div className="row" style={{marginBottom:10}}><h3 style={{margin:0}}>Payments</h3><div className="sp"/>{bal>0&&o.phone&&<a className="btn s g" style={{textDecoration:"none"}} target="_blank" href={"https://wa.me/91"+o.phone.replace(/\D/g,"")+"?text="+encodeURIComponent("Dear "+o.name+", a gentle reminder: "+inr(bal)+" is pending on "+o.no+". – "+S.name)}>WhatsApp reminder</a>}<button className="btn s" onClick={()=>setPm({id:o.id,amt:"",mode:"UPI",note:"Advance"})}>+ Record payment</button></div>
- <div className="tl">{o.pay.map((p,i)=><div className="tli" key={i}><i/><b>{inr(p.amt)}</b> <span className="tag">{p.mode}</span><div className="spec">{p.date} · {p.note}</div></div>)}{bal>0&&<div className="tli due"><i/><b>{inr(bal)}</b> <span className="spec">balance due</span></div>}{!o.pay.length&&<div className="spec">No payments recorded yet.</div>}</div></div></div></div>})}</>}
+ {tab==="ord"&&<Orders O={O} setO={setO} S={S} STAGES={STAGES} qOf={qOf} sel={curO?.id||""} onSel={setOSel} open={oOpen} setOpen={setOOpen} onPay={(id:string)=>setPm({id,amt:"",mode:"UPI",note:"Advance"})} go={setTab}/>}
  </div>{pm&&<div className="ov" onClick={()=>setPm(null)}><div className="modal" onClick={e=>e.stopPropagation()}><h3>Record payment</h3><div className="f"><Fld l="Amount (₹)"><input type="number" autoFocus value={pm.amt} onChange={x=>setPm({...pm,amt:x.target.value})}/></Fld><Fld l="Mode"><select value={pm.mode} onChange={x=>setPm({...pm,mode:x.target.value})}>{["UPI","Cash","Bank transfer","Cheque"].map(m=><option key={m}>{m}</option>)}</select></Fld></div><Fld l="Note"><input value={pm.note} onChange={x=>setPm({...pm,note:x.target.value})}/></Fld><br/>
  <button className="btn" onClick={()=>{const a=+pm.amt,oo=O.find(x=>x.id===pm.id),left=oo?oo.total-oo.pay.reduce((s,p)=>s+p.amt,0):0;if(a>left+0.5){alert("That is more than the balance of "+inr(left)+". Use Collections to record advances or corrections.");return}if(a>0)setO(O.map(x=>x.id===pm.id?{...x,pay:[...x.pay,{amt:a,date:today(),mode:pm.mode,note:pm.note}]}:x));setPm(null)}}>Save payment</button> <button className="btn g" onClick={()=>setPm(null)}>Cancel</button></div></div>}</>;
 }
