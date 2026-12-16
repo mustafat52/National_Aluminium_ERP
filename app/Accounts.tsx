@@ -18,7 +18,7 @@ export function useDiffLog(n:string,arr:any[],lab:(x:any)=>string,log:(m:string)
   const m=new Map(old.map(x=>[x.id,x]));arr.forEach(x=>{const o=m.get(x.id);if(!o)log(`${n} added: ${lab(x)}`);else if(JSON.stringify(o)!==JSON.stringify(x))log(`${n} updated: ${lab(x)}`);m.delete(x.id)});m.forEach(o=>log(`${n} deleted: ${lab(o)}`))},[arr]);
 }
 const Bars=({d}:{d:[string,number][]})=>{const mx=Math.max(1,...d.map(x=>x[1]));return<>{d.map(([a,b])=><div className="bar" key={a} style={{gridTemplateColumns:"130px 1fr 90px"}}><span>{a}</span><i><u style={{width:b*100/mx+"%"}}/></i><em>{inr(b)}</em></div>)}{!d.length&&<p className="spec">No data yet.</p>}</>};
-const Head=({S,title,sub}:any)=><div className="lh"><div className="brand"><div className="logo">NG</div><div><h2>{S.name}</h2><small>{S.addr}</small></div></div><div className="qn"><b>{title}</b><br/>{sub}</div></div>;
+export const Head=({S,title,sub}:any)=><div className="lh"><div className="brand"><div className="logo">NG</div><div><h2>{S.name}</h2><small>{S.addr}</small></div></div><div className="qn"><b>{title}</b><br/>{sub}</div></div>;
 
 export function Customers({Q,O,S,tot}:any){
  const[sel,setSel]=useState("");const[rc,setRc]=useState<any>(null);

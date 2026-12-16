@@ -11,6 +11,7 @@ import {resolveModels,variantsOf,rateFor,refRate,limitMsg} from "./lib/costmodel
 import RecipesX from "./Recipes";
 import SiteVisitX from "./SiteVisit";
 import QuotationDoc from "./QuotationDoc";
+import Collections from "./Collections";
 import WinDraw from "./WindowDrawing";
 import {defLay,defMesh,LAYOUTS,Lay,WinSpec} from "./lib/winlayout";
 import JobPickerX from "./JobPicker";
@@ -26,8 +27,8 @@ type P={id:string;name:string;cat:string;series:string;glass:string;finish:strin
 type L={pid:string;name:string;spec:string;unit:Unit;minArea:number;rate:number;ov:boolean;w:number;h:number;qty:number;add:string[];custom?:boolean;uom?:string;mv?:string;lay?:string;mesh?:boolean;bf?:number;hinge?:string;loc?:string;gl?:string;sys?:string;rem?:string};
 type Q={enq?:string;id:string;no:string;date:string;name:string;phone:string;email:string;addr:string;site:string;dim:"in"|"mm";lines:L[];disc:number;valid:number;status:string;ver:number;subject?:string;terms?:string[];note?:string;gst?:boolean;gstRate?:number;gstType?:string};
 type En={id:string;name:string;phone:string;src:string;req:string;status:string;date:string};
-type Pay={amt:number;date:string;mode:string;note:string};
-type Or={id:string;no:string;name:string;total:number;stage:number;pay:Pay[];lines?:L[];ist?:number[];dim?:"in"|"mm";site?:string;phone?:string;addr?:string};
+type Pay={amt:number;date:string;mode:string;note:string;ref?:string;rno?:string;rv?:boolean};
+type Or={id:string;no:string;name:string;total:number;stage:number;pay:Pay[];date?:string;due?:string;lines?:L[];ist?:number[];dim?:"in"|"mm";site?:string;phone?:string;addr?:string};
 const P28:P={"id":"p-28","name":"Aluminium 2 track with grill, Y channel and toughened glass","cat":"Windows","series":"","glass":"Toughened","finish":"-","unit":"sqft","rate":0,"minArea":0,"desc":"","recipe":"alu-2t-g"};
 const SEED:P[]=[{"id": "p-01", "name": "Glass sheet cutting", "cat": "Glass", "series": "", "glass": "-", "finish": "-", "unit": "sqft", "rate": 0, "minArea": 0, "desc": "", "recipe": ""},
 {"id": "p-02", "name": "Normal 2 track 2 shutter sliding window", "cat": "Windows", "series": "", "glass": "-", "finish": "-", "unit": "sqft", "rate": 0, "minArea": 0, "desc": "", "recipe": "alu-2t"},
@@ -119,7 +120,7 @@ export default function App(){
  const lk=(q:Q)=>q.enq||(q.name?E.find(e=>e.name.trim().toLowerCase()===q.name.trim().toLowerCase())?.id:undefined);
  const badRate=(q:Q)=>q.lines.some(l=>!l.custom&&!!l.pid&&l.w>0&&l.h>0&&!(l.rate>0));
  const worked=(q:Q)=>q.status==="Accepted"&&O.some(o=>o.no===oNo(q.no)),Qs=Q.filter(worked);
- const startWork=(q:Q)=>{setO([...O,{id:uid(),no:oNo(q.no),name:q.name,total:tot(q).total,stage:0,pay:[],lines:q.lines.filter(l=>!l.custom),ist:q.lines.filter(l=>!l.custom).map(()=>0),dim:q.dim,site:q.site,phone:q.phone,addr:q.addr}]);setTab("ord")};
+ const startWork=(q:Q)=>{setO([...O,{id:uid(),no:oNo(q.no),name:q.name,total:tot(q).total,stage:0,pay:[],date:today(),lines:q.lines.filter(l=>!l.custom),ist:q.lines.filter(l=>!l.custom).map(()=>0),dim:q.dim,site:q.site,phone:q.phone,addr:q.addr}]);setTab("ord")};
  const ES=["New","Site visit","Estimate","Converted","Lost"],enSt=(e:En)=>e.status==="Quoted"?"Estimate":e.status;
  const[ef,setEf]=useState("All"),[oSel,setOSel]=useState("");
  const qOf=(o:{no:string})=>Q.find(q=>oNo(q.no)===o.no)?.no||"";
@@ -139,7 +140,7 @@ export default function App(){
  const newQ=(e?:En):Q=>({id:uid(),no:nxt(),date:today(),name:e?.name||"",phone:e?.phone||"",email:"",addr:"",site:"",dim:"mm",lines:[],disc:0,valid:15,status:"Draft",ver:1});
  const collected=O.reduce((s,o)=>s+o.pay.reduce((a,p)=>a+p.amt,0),0),ordTotal=O.reduce((s,o)=>s+o.total,0);
  const nav=(t:string)=>{setTab(t);setView(null);setDq(null)};
- const GR:[string,string,string,[string,string][]][]=[["dash","Dashboard","▦",[]],["enq","Enquiries","✉",[]],["visit","Site visits","◉",[]],["quo","Sales","❐",[]],["cus","Customers","☺",[]],["work","Orders & Production","◈",[["ord","Orders & payments"],["pro","Production board"],["bar","Bar cutting"]]],["cat","Products & Costing","◫",[["prod","Products"],["rates","Rate sheet"],["recipes","Recipes"],["cost","Costing"]]],["acc","Accounts","₹",[["exp","Expenses"],["rep","Reports"]]],["adm","Settings","☰",[["set","Settings"],["act","Activity log"]]]];
+ const GR:[string,string,string,[string,string][]][]=[["dash","Dashboard","▦",[]],["enq","Enquiries","✉",[]],["visit","Site visits","◉",[]],["quo","Sales","❐",[]],["cus","Customers","☺",[]],["col","Collections","☷",[]],["work","Orders & Production","◈",[["ord","Orders & payments"],["pro","Production board"],["bar","Bar cutting"]]],["cat","Products & Costing","◫",[["prod","Products"],["rates","Rate sheet"],["recipes","Recipes"],["cost","Costing"]]],["acc","Accounts","₹",[["exp","Expenses"],["rep","Reports"]]],["adm","Settings","☰",[["set","Settings"],["act","Activity log"]]]];
  const grp=GR.find(g=>g[0]===tab||g[3].some(x=>x[0]===tab));
  const title=(grp&&grp[3].length>1?grp[3].find(x=>x[0]===tab)?.[1]:grp?.[1])||"National Glass";
   return<><MobileNav GR={GR} tab={tab} title={title} nav={nav}/><div className="side"><div className="brand"><div className="logo">NG</div><div><b>National Glass</b><small>&amp; Aluminium</small></div></div>
@@ -201,7 +202,7 @@ export default function App(){
  <div className="price">{hasCalc(p)?calcCard(p):<>{p.rate>0?<b>{inr(p.rate)}</b>:<b style={{color:"#b3382c",fontSize:20}}>Rate not set</b>}<small> / {p.unit==="sqft"?"sq ft":p.unit==="rft"?"running ft":"piece"}{p.minArea>0?" · min "+p.minArea+" sq ft":""}</small></>}</div>
  <div className="row" style={{margin:0}}><button className="btn s g" onClick={()=>setEd(p)}>Edit</button><button className="btn s r" onClick={()=>confirm("Delete "+p.name+"? Old quotes keep their saved rates.")&&setP(P.filter(i=>i.id!==p.id))}>Delete</button></div></div></div>)}</div></>}
 
- {tab==="cus"&&<Customers Q={Qc} O={O} S={S} tot={tot}/>}{tab==="exp"&&<Expenses/>}{tab==="rep"&&<Reports Q={Qc} O={O} E={E} tot={tot}/>}{tab==="act"&&<ActivityLog/>}{tab==="set"&&<Settings S={S} setS={setS}/>}
+ {tab==="cus"&&<Customers Q={Qc} O={O} S={S} tot={tot}/>}{tab==="col"&&<Collections O={O} setO={setO} S={S} dateOf={(o:any)=>o.date||Q.find(q=>oNo(q.no)===o.no)?.date||""}/>}{tab==="exp"&&<Expenses/>}{tab==="rep"&&<Reports Q={Qc} O={O} E={E} tot={tot}/>}{tab==="act"&&<ActivityLog/>}{tab==="set"&&<Settings S={S} setS={setS}/>}
  {tab==="visit"&&<SiteVisit P={P} S={S} MOD={MODL} onQuote={(v:any)=>{const dm=v.unit==="mm"?"mm":"in",f=v.unit==="ft"?12:1,rd2=(x:number)=>Math.round(x*100)/100,qq=newQ();setDq({...qq,no:eNo(),status:"Estimate",name:v.name,phone:v.phone,site:v.site,dim:dm,lines:v.rows.filter((r:any)=>r.pid&&r.w>0&&r.h>0).map((r:any)=>{const p=P.find(x=>x.id===r.pid)!;return fixL({...ln(p,rd2(r.w*f),rd2(r.h*f),r.q,v.inst?["Installation"]:[]),loc:r.loc||"",lay:(p.lay as any)||defLay(p.name),mesh:defMesh(p.name)},dm)})});setTab("enq")}}/>}
  {tab==="pro"&&<Production O={O} setO={setO} S={S} P={P} go={setTab} qOf={qOf} sel={curO?.id||""} onSel={setOSel}/>}
  {tab==="bar"&&<BarCutting P={P} S={S}/>}
@@ -290,5 +291,5 @@ export default function App(){
  <div><div className="row" style={{marginBottom:10}}><h3 style={{margin:0}}>Payments</h3><div className="sp"/>{bal>0&&o.phone&&<a className="btn s g" style={{textDecoration:"none"}} target="_blank" href={"https://wa.me/91"+o.phone.replace(/\D/g,"")+"?text="+encodeURIComponent("Dear "+o.name+", a gentle reminder: "+inr(bal)+" is pending on "+o.no+". – "+S.name)}>WhatsApp reminder</a>}<button className="btn s" onClick={()=>setPm({id:o.id,amt:"",mode:"UPI",note:"Advance"})}>+ Record payment</button></div>
  <div className="tl">{o.pay.map((p,i)=><div className="tli" key={i}><i/><b>{inr(p.amt)}</b> <span className="tag">{p.mode}</span><div className="spec">{p.date} · {p.note}</div></div>)}{bal>0&&<div className="tli due"><i/><b>{inr(bal)}</b> <span className="spec">balance due</span></div>}{!o.pay.length&&<div className="spec">No payments recorded yet.</div>}</div></div></div></div>})}</>}
  </div>{pm&&<div className="ov" onClick={()=>setPm(null)}><div className="modal" onClick={e=>e.stopPropagation()}><h3>Record payment</h3><div className="f"><Fld l="Amount (₹)"><input type="number" autoFocus value={pm.amt} onChange={x=>setPm({...pm,amt:x.target.value})}/></Fld><Fld l="Mode"><select value={pm.mode} onChange={x=>setPm({...pm,mode:x.target.value})}>{["UPI","Cash","Bank transfer","Cheque"].map(m=><option key={m}>{m}</option>)}</select></Fld></div><Fld l="Note"><input value={pm.note} onChange={x=>setPm({...pm,note:x.target.value})}/></Fld><br/>
- <button className="btn" onClick={()=>{const a=+pm.amt;if(a>0)setO(O.map(x=>x.id===pm.id?{...x,pay:[...x.pay,{amt:a,date:today(),mode:pm.mode,note:pm.note}]}:x));setPm(null)}}>Save payment</button> <button className="btn g" onClick={()=>setPm(null)}>Cancel</button></div></div>}</>;
+ <button className="btn" onClick={()=>{const a=+pm.amt,oo=O.find(x=>x.id===pm.id),left=oo?oo.total-oo.pay.reduce((s,p)=>s+p.amt,0):0;if(a>left+0.5){alert("That is more than the balance of "+inr(left)+". Use Collections to record advances or corrections.");return}if(a>0)setO(O.map(x=>x.id===pm.id?{...x,pay:[...x.pay,{amt:a,date:today(),mode:pm.mode,note:pm.note}]}:x));setPm(null)}}>Save payment</button> <button className="btn g" onClick={()=>setPm(null)}>Cancel</button></div></div>}</>;
 }
