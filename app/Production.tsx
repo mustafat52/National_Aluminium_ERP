@@ -13,7 +13,7 @@ export default function Production({O,setO,S,go,P,qOf,sel,onSel}:any){
  const rc=(l:any)=>(P||[]).find((p:any)=>p.id===l.pid)?.recipe;
  const cut=(o:any)=>{const f=o.dim==="mm"?1:25.4,L=(o.lines||[]).filter((l:any)=>CUT_MATCHES.includes(rc(l)));if(!L.length){alert("No items in this order have a cutting recipe yet.");return}
   const m=rc(L[0]),L2=L.filter((l:any)=>rc(l)===m);if(L2.length<L.length)alert("This order has items with different cutting recipes. Only the first group is opened; open Bar cutting again for the others.");
-  localStorage.setItem("ng2_cutjob",JSON.stringify({recipe:m,rows:L2.map((l:any)=>({h:Math.round(l.h*f),w:Math.round(l.w*f),q:l.qty}))}));go("bar")};
+  localStorage.setItem("ng2_cutjob",JSON.stringify({recipe:m,job:{project:[o.name,o.site].filter(Boolean).join(" – "),code:o.no||""},rows:L2.map((l:any)=>({h:Math.round(l.h*f),w:Math.round(l.w*f),q:l.qty,n:l.loc||""}))}));go("bar")};
  if(jc){const o=O.find((x:any)=>x.id===jc.id)||jc,f=o.dim==="mm"?1/25.4:1,box=<td>☐</td>;
   return<><div className="row noprint"><button className="btn g" onClick={()=>setJc(null)}>← Back</button><button className="btn" onClick={()=>window.print()}>Print job card</button></div>
   <div className="doc qd"><div className="top"><div className="co"><div className="logo"/><div><h2>Job card</h2><div className="spec">{S.name}</div></div></div><div className="meta"><div className="qt" style={{fontSize:26}}>{o.no}</div><table><tbody><tr><td>Customer</td><td><b>{o.name}</b></td></tr><tr><td>Site</td><td>{o.site||"-"}</td></tr><tr><td>Phone</td><td>{o.phone||"-"}</td></tr></tbody></table></div></div><div className="rule"/>
