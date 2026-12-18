@@ -32,7 +32,7 @@ export function cutPieces(rec:CutRecipe,rows:{h:number;w:number;q:number}[],al:n
  const o:Record<string,Pc[]>={};rec.profiles.forEach(p=>{o[p.key]=[]});
  rows.forEach((x,i)=>{if(!(x.h>0&&x.w>0&&x.q>0))return;
   const v:Record<string,number>={H:x.h,W:x.w};rec.vars.forEach(([k,e])=>{v[k]=evalExpr(e,v)});
-  rec.parts.forEach(pt=>{const len=evalExpr(pt.len,v);for(let j=0;j<pt.count*x.q;j++)o[pt.profile].push({len:len+al,lab:"W"+(i+1),w:i})})});
+  rec.parts.forEach(pt=>{const len=evalExpr(pt.len,v);if(len<=0)return;for(let j=0;j<pt.count*x.q;j++)o[pt.profile].push({len:len+al,lab:"W"+(i+1),w:i})})});
  return o;
 }
 export type FabRow={len:number;a1:string;a2:string;qty:number;pos:string};

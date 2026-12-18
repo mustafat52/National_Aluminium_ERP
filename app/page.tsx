@@ -13,6 +13,7 @@ import SiteVisitX from "./SiteVisit";
 import QuotationDoc from "./QuotationDoc";
 import Collections from "./Collections";
 import Orders from "./Orders";
+import Vendors from "./Vendors";
 import WinDraw from "./WindowDrawing";
 import {defLay,defMesh,LAYOUTS,Lay,WinSpec} from "./lib/winlayout";
 import JobPickerX from "./JobPicker";
@@ -141,7 +142,7 @@ export default function App(){
  const newQ=(e?:En):Q=>({id:uid(),no:nxt(),date:today(),name:e?.name||"",phone:e?.phone||"",email:"",addr:"",site:"",dim:"mm",lines:[],disc:0,valid:15,status:"Draft",ver:1});
  const collected=O.reduce((s,o)=>s+o.pay.reduce((a,p)=>a+p.amt,0),0),ordTotal=O.reduce((s,o)=>s+o.total,0);
  const nav=(t:string)=>{if(t==="ord")setOOpen(false);setTab(t);setView(null);setDq(null)};
- const GR:[string,string,string,[string,string][]][]=[["dash","Dashboard","▦",[]],["enq","Enquiries","✉",[]],["visit","Site visits","◉",[]],["quo","Sales","❐",[]],["cus","Customers","☺",[]],["col","Collections","☷",[]],["work","Orders & Production","◈",[["ord","Orders & payments"],["pro","Production board"],["bar","Bar cutting"]]],["cat","Products & Costing","◫",[["prod","Products"],["rates","Rate sheet"],["recipes","Recipes"],["cost","Costing"]]],["acc","Accounts","₹",[["exp","Expenses"],["rep","Reports"]]],["adm","Settings","☰",[["set","Settings"],["act","Activity log"]]]];
+ const GR:[string,string,string,[string,string][]][]=[["dash","Dashboard","▦",[]],["enq","Enquiries","✉",[]],["visit","Site visits","◉",[]],["quo","Sales","❐",[]],["cus","Customers","☺",[]],["col","Collections","☷",[]],["ven","Vendors","▣",[]],["work","Orders & Production","◈",[["ord","Orders & payments"],["pro","Production board"],["bar","Bar cutting"]]],["cat","Products & Costing","◫",[["prod","Products"],["rates","Rate sheet"],["recipes","Recipes"],["cost","Costing"]]],["acc","Accounts","₹",[["exp","Expenses"],["rep","Reports"]]],["adm","Settings","☰",[["set","Settings"],["act","Activity log"]]]];
  const grp=GR.find(g=>g[0]===tab||g[3].some(x=>x[0]===tab));
  const title=(grp&&grp[3].length>1?grp[3].find(x=>x[0]===tab)?.[1]:grp?.[1])||"National Glass";
   return<><MobileNav GR={GR} tab={tab} title={title} nav={nav}/><div className="side"><div className="brand"><div className="logo">NG</div><div><b>National Glass</b><small>&amp; Aluminium</small></div></div>
@@ -203,7 +204,7 @@ export default function App(){
  <div className="price">{hasCalc(p)?calcCard(p):<>{p.rate>0?<b>{inr(p.rate)}</b>:<b style={{color:"#b3382c",fontSize:20}}>Rate not set</b>}<small> / {p.unit==="sqft"?"sq ft":p.unit==="rft"?"running ft":"piece"}{p.minArea>0?" · min "+p.minArea+" sq ft":""}</small></>}</div>
  <div className="row" style={{margin:0}}><button className="btn s g" onClick={()=>setEd(p)}>Edit</button><button className="btn s r" onClick={()=>confirm("Delete "+p.name+"? Old quotes keep their saved rates.")&&setP(P.filter(i=>i.id!==p.id))}>Delete</button></div></div></div>)}</div></>}
 
- {tab==="cus"&&<Customers Q={Qc} O={O} S={S} tot={tot}/>}{tab==="col"&&<Collections O={O} setO={setO} S={S} dateOf={(o:any)=>o.date||Q.find(q=>oNo(q.no)===o.no)?.date||""}/>}{tab==="exp"&&<Expenses/>}{tab==="rep"&&<Reports Q={Qc} O={O} E={E} tot={tot}/>}{tab==="act"&&<ActivityLog/>}{tab==="set"&&<Settings S={S} setS={setS}/>}
+ {tab==="cus"&&<Customers Q={Qc} O={O} S={S} tot={tot}/>}{tab==="ven"&&<Vendors S={S}/>}{tab==="col"&&<Collections O={O} setO={setO} S={S} dateOf={(o:any)=>o.date||Q.find(q=>oNo(q.no)===o.no)?.date||""}/>}{tab==="exp"&&<Expenses/>}{tab==="rep"&&<Reports Q={Qc} O={O} E={E} tot={tot}/>}{tab==="act"&&<ActivityLog/>}{tab==="set"&&<Settings S={S} setS={setS}/>}
  {tab==="visit"&&<SiteVisit P={P} S={S} MOD={MODL} onQuote={(v:any)=>{const dm=v.unit==="mm"?"mm":"in",f=v.unit==="ft"?12:1,rd2=(x:number)=>Math.round(x*100)/100,qq=newQ();setDq({...qq,no:eNo(),status:"Estimate",name:v.name,phone:v.phone,site:v.site,dim:dm,lines:v.rows.filter((r:any)=>r.pid&&r.w>0&&r.h>0).map((r:any)=>{const p=P.find(x=>x.id===r.pid)!;return fixL({...ln(p,rd2(r.w*f),rd2(r.h*f),r.q,v.inst?["Installation"]:[]),loc:r.loc||"",lay:(p.lay as any)||defLay(p.name),mesh:defMesh(p.name)},dm)})});setTab("enq")}}/>}
  {tab==="pro"&&<Production O={O} setO={setO} S={S} P={P} go={setTab} qOf={qOf} sel={curO?.id||""} onSel={setOSel}/>}
  {tab==="bar"&&<BarCutting P={P} S={S}/>}
