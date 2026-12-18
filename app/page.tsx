@@ -14,6 +14,7 @@ import QuotationDoc from "./QuotationDoc";
 import Collections from "./Collections";
 import Orders from "./Orders";
 import Vendors from "./Vendors";
+import Dashboard from "./Dashboard";
 import WinDraw from "./WindowDrawing";
 import {defLay,defMesh,LAYOUTS,Lay,WinSpec} from "./lib/winlayout";
 import JobPickerX from "./JobPicker";
@@ -151,10 +152,7 @@ export default function App(){
  <div className="main">
  {grp&&grp[3].length>1&&<div className="subtabs noprint" data-n={grp[3].length}>{grp[3].map(([k,n])=><button key={k} className={tab===k?"on":""} onClick={()=>nav(k)}>{n}</button>)}</div>}
 
- {tab==="dash"&&<><div className="hero"><div><div className="eyebrow">Welcome back</div><h1>Business at a glance</h1><p>{O.length} active orders · {Q.filter(q=>q.status==="Sent").length} quotes awaiting reply · {inr(ordTotal-collected)} to collect</p></div><button className="btn w" onClick={()=>{setDq({...newQ(),no:eNo(),status:"Estimate"});setTab("enq")}}>+ New estimate</button></div>
- <div className="grid">{([["Open enquiries",E.filter(e=>e.status!=="Converted"&&e.status!=="Lost").length,"✉","#2b7bb9"],["Quotations",Qc.length,"❐","#7c5cd6"],["Order value",inr(ordTotal),"◈","#0f9d8a"],["Collected",inr(collected),"✓","#2f9e44"],["Outstanding",inr(ordTotal-collected),"◔","#e8590c"]] as [string,any,string,string][]).map(([a,b,i,c])=><div className="stat" key={a} style={{"--c":c} as any}><span className="ic">{i}</span><small>{a}</small><b>{b}</b></div>)}</div>
- <div className="two"><div className="card"><h3>Production pipeline</h3>{STAGES.map((s,i)=>{const n=O.filter(o=>o.stage===i).length;return<div className="bar" key={s}><span>{s}</span><i><u style={{width:n*100/Math.max(1,O.length)+"%"}}/></i><em>{n}</em></div>})}</div>
- <div className="card"><h3>Recent quotations</h3>{[...Qc].reverse().slice(0,5).map(q=><div className="li" key={q.id}><div><b>{q.name}</b><small>{q.no} · {q.date}</small></div><div style={{textAlign:"right"}}><b>{inr(tot(q).total)}</b><small>{q.status}</small></div></div>)}</div></div><Alerts O={O} Q={Q} S={S}/><RecentActivity go={()=>setTab("act")}/></>}
+ {tab==="dash"&&<Dashboard O={O} Q={Q} Qc={Qc} E={E} S={S} tot={tot} go={nav} newEstimate={()=>{setDq({...newQ(),no:eNo(),status:"Estimate"});setTab("enq")}} dateOf={(o:any)=>o.date||Q.find(q=>oNo(q.no)===o.no)?.date||""}/>}
 
  {tab==="enq"&&!dq&&!view&&(()=>{
  const SG=["New","Site visit","Estimate","Quotation draft","Quotation sent","Accepted","Lost"],rank:Record<string,number>={Rejected:0,Estimate:1,Draft:2,Sent:3,Accepted:4};

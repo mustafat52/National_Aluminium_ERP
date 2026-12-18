@@ -4,7 +4,7 @@ import {CUT_MATCHES} from "./lib/cutrecipes";
 const IS=["Pending","Cutting","Fabrication","Glazing","QC","Ready","Dispatched","Installed"],MAP=[1,2,3,4,5,6,7,9];
 const CG=(a:number[])=><colgroup>{a.map((w,i)=><col key={i} style={{width:w+"%"}}/>)}</colgroup>;
 export default function Production({O,setO,S,go,P,qOf,sel,onSel}:any){
- const[jc,setJc]=useState<any>(null),[js,setJs]=useState("all"),[fs,setFs]=useState("all"),[done,setDone]=useState(false);
+ const[jc,setJc]=useState<any>(null),[js,setJs]=useState("all"),[fs,setFs]=useState("all"),[done,setDone]=useState(false),[cf,setCf]=useState<any>(null);
  const ist=(o:any)=>(o.lines||[]).map((_:any,j:number)=>(o.ist||[])[j]||0);
  const items=O.flatMap((o:any)=>(o.lines||[]).map((l:any,i:number)=>({o,l,i,s:ist(o)[i]})));
  const setStage=(o:any,i:number,v:number)=>setO(O.map((x:any)=>{if(x.id!==o.id)return x;const a=ist(x);a[i]=Math.max(0,Math.min(7,v));return{...x,ist:a,stage:MAP[Math.min(...a)]}}));
@@ -20,6 +20,7 @@ export default function Production({O,setO,S,go,P,qOf,sel,onSel}:any){
   <p className="spec" style={{marginTop:10}}>☐ not started &nbsp; ◔ in progress &nbsp; ✓ done — these update automatically from the Production board.</p>
   <div className="tb"><div><small>Production notes</small><div style={{height:70,borderBottom:"1px solid #c3cfd4"}}/></div><div className="bank"><small>Delivery &amp; installation</small>Address: {o.addr||o.site||"-"}<br/>Target date: ____________</div></div>
   <div className="sig"><div><span/>Production supervisor</div><div><span/>Quality check</div></div></div></>}
+ const ask=(o:any,i:number,to:number)=>{const from=ist(o)[i];if(to!==from)setCf({o,i,from,to})};
  const jobs=O.filter((o:any)=>(js==="all"||o.id===js)&&(done||!(o.lines||[]).length||ist(o).some((v:number)=>v<7)));
  const rows=(o:any)=>(o.lines||[]).map((l:any,i:number)=>({l,i,s:ist(o)[i]})).filter((x:any)=>fs==="all"||x.s===+fs);
  const shown=jobs.filter((o:any)=>fs==="all"||rows(o).length);
@@ -39,8 +40,18 @@ export default function Production({O,setO,S,go,P,qOf,sel,onSel}:any){
      {(o.lines||[]).length>0&&<><button className="btn s g" onClick={()=>setJc(o)}>Job card</button><button className="btn s g" disabled={!ok} title={ok?"":"No cutting recipe for these items yet"} onClick={()=>cut(o)}>Bar cutting</button></>}</div></td></tr>,
     ...(!(o.lines||[]).length?[<tr key={o.id+"x"}><td colSpan={6} className="spec">Created before items were linked. Convert the quotation again.</td></tr>]:rows(o).map((x:any)=><tr key={o.id+x.i}>
      <td>{x.i+1}</td><td>{x.l.name}{x.l.loc?<div className="spec">{x.l.loc}</div>:null}</td><td>{x.l.w} × {x.l.h} {o.dim||"in"}</td><td>{x.l.qty}</td>
-     <td><select value={x.s} onChange={e=>setStage(o,x.i,+e.target.value)}>{IS.map((t,si)=><option key={t} value={si}>{t}</option>)}</select></td>
-     <td><button className="btn s" disabled={x.s>=7} onClick={()=>setStage(o,x.i,x.s+1)}>{x.s>=7?"Done":"→ "+IS[x.s+1]}</button></td></tr>))]})}
+     <td><select value={x.s} onChange={e=>ask(o,x.i,+e.target.value)}>{IS.map((t,si)=><option key={t} value={si}>{t}</option>)}</select></td>
+     <td><button className="btn s" disabled={x.s>=7} onClick={()=>ask(o,x.i,x.s+1)}>{x.s>=7?"Done":"→ "+IS[x.s+1]}</button></td></tr>))]})}
    </tbody></table></div>
-   {!shown.length&&<p className="spec">Nothing to show with these filters.</p>}</div>}</>;
+   {!shown.length&&<p className="spec">Nothing to show with these filters.</p>}</div>}
+  {cf&&(()=>{const l=(cf.o.lines||[])[cf.i]||{},bal=cf.o.total-(cf.o.pay||[]).reduce((a:number,p:any)=>a+p.amt,0),skip=cf.to-cf.from;
+   return<div className="ov" onClick={()=>setCf(null)}><div className="modal" style={{width:470}} onClick={e=>e.stopPropagation()}>
+    <h3>Move this item to {IS[cf.to]}?</h3>
+    <p style={{margin:"4px 0"}}><b>{cf.o.no} · {cf.o.name}</b></p>
+    <p className="spec" style={{margin:"0 0 12px"}}>Item {cf.i+1}: {l.name} · {l.w} × {l.h} {cf.o.dim||"in"} · qty {l.qty}</p>
+    <div style={{fontSize:17,padding:"10px 12px",background:"#f1f5f6",borderRadius:6}}>{IS[cf.from]} &nbsp;→&nbsp; <b>{IS[cf.to]}</b></div>
+    {skip>1&&<div style={{marginTop:10,background:"#fff4e5",border:"1px solid #e8a33d",padding:"8px 10px",borderRadius:4}}><b>This skips {skip-1} stage{skip>2?"s":""}</b> ({IS.slice(cf.from+1,cf.to).join(", ")}). Only continue if that work is already done.</div>}
+    {skip<0&&<div style={{marginTop:10,background:"#fff4e5",border:"1px solid #e8a33d",padding:"8px 10px",borderRadius:4}}><b>This moves the item back</b> to an earlier stage.</div>}
+    {cf.to>=6&&bal>0.5&&<div style={{marginTop:10,background:"#fdecea",border:"1px solid #e08a82",color:"#a32517",padding:"8px 10px",borderRadius:4}}><b>{"₹"+Math.round(bal).toLocaleString("en-IN")} is still unpaid</b> on this order.</div>}
+    <div className="row" style={{marginTop:16}}><button className="btn" autoFocus onClick={()=>{setStage(cf.o,cf.i,cf.to);setCf(null)}}>Yes, move to {IS[cf.to]}</button><button className="btn g" onClick={()=>setCf(null)}>Cancel</button></div></div></div>})()}</>;
 }
