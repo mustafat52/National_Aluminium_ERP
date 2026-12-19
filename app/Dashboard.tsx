@@ -48,14 +48,14 @@ export default function Dashboard({O,Q,Qc,E,S,tot,go,newEstimate,dateOf}:any){
  const waiting=cnt[0],ready=cnt[5];
  // ---------- needs attention (most serious first)
  const A:{t:"r"|"a"|"i";h:string;d:string;go:string;b:string}[]=[];
- const od=bills.filter((b:any)=>b.over>0);if(od.length)A.push({t:"r",h:inr(overdueIn)+" overdue from "+new Set(od.map((b:any)=>ck(b.o))).size+" customer"+(new Set(od.map((b:any)=>ck(b.o))).size>1?"s":""),d:"Oldest: "+od.sort((a:any,b:any)=>b.over-a.over)[0].o.name+", "+od[0].over+" days late",go:"col",b:"Collect"});
+ const od=bills.filter((b:any)=>b.over>0);if(od.length)A.push({t:"r",h:inr(overdueIn)+" overdue from "+new Set(od.map((b:any)=>ck(b.o))).size+" customer"+(new Set(od.map((b:any)=>ck(b.o))).size>1?"s":""),d:"Oldest: "+od.sort((a:any,b:any)=>b.over-a.over)[0].o.name+", "+od[0].over+" days late",go:"rem",b:"Remind"});
  const ov=vb.filter((b:any)=>b.over>0);if(ov.length)A.push({t:"r",h:inr(overdueOut)+" overdue to "+new Set(ov.map((b:any)=>norm(b.x.vendor))).size+" vendor"+(new Set(ov.map((b:any)=>norm(b.x.vendor))).size>1?"s":""),d:"Pay to keep credit with suppliers",go:"ven",b:"Pay"});
  const rdy=O.filter((o:any)=>{const s=ist(o);return s.length&&s.every((v:number)=>v>=5)&&s.some((v:number)=>v<7)});
  const rdyBal=rdy.filter((o:any)=>o.total-paid(o)>0.5);
  if(rdyBal.length)A.push({t:"r",h:rdyBal.length+" ready job"+(rdyBal.length>1?"s":"")+" with balance unpaid",d:"Collect "+inr(sum(rdyBal,(o:any)=>o.total-paid(o)))+" before delivery",go:"col",b:"Collect"});
  if(rdy.length)A.push({t:"a",h:rdy.length+" job"+(rdy.length>1?"s":"")+" ready for dispatch",d:rdy.slice(0,3).map((o:any)=>o.name).join(", "),go:"ord",b:"Open"});
  const stale=sent.filter((q:any)=>q.date&&days(q.date,td)>=3);
- if(stale.length)A.push({t:"a",h:stale.length+" quotation"+(stale.length>1?"s":"")+" sent 3+ days ago, no reply",d:"Worth ₹"+Math.round(sum(stale,(q:any)=>tot(q).total)).toLocaleString("en-IN")+". Follow up",go:"enq",b:"Follow up"});
+ if(stale.length)A.push({t:"a",h:stale.length+" quotation"+(stale.length>1?"s":"")+" sent 3+ days ago, no reply",d:"Worth ₹"+Math.round(sum(stale,(q:any)=>tot(q).total)).toLocaleString("en-IN")+". Follow up",go:"rem",b:"Follow up"});
  const oldNew=newEnq.filter((e:any)=>e.date&&days(e.date,td)>=1);
  if(oldNew.length)A.push({t:"a",h:oldNew.length+" new enquir"+(oldNew.length>1?"ies":"y")+" not yet answered",d:oldNew.slice(0,3).map((e:any)=>e.name).join(", "),go:"enq",b:"Reply"});
  if(waiting>0)A.push({t:"i",h:waiting+" item"+(waiting>1?"s":"")+" waiting to start cutting",d:"Open the bar cutting sheet and start production",go:"ord",b:"Production"});
@@ -67,7 +67,7 @@ export default function Dashboard({O,Q,Qc,E,S,tot,go,newEstimate,dateOf}:any){
 
  return<div className="dsh"><style>{CSS}</style>
   <div className="dh"><div><div className="dd">{new Date().toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</div><h1>{hr<12?"Good morning":hr<17?"Good afternoon":"Good evening"}. Here is where the business stands.</h1></div>
-   <div className="da"><button className="btn g" onClick={()=>go("ven")}>Vendor bill</button><button className="btn g" onClick={()=>go("col")}>Receive payment</button><button className="btn" onClick={newEstimate}>+ New estimate</button></div></div>
+   <div className="da"><button className="btn" onClick={()=>go("rem")}>Send reminders</button><button className="btn g" onClick={()=>go("col")}>Receive payment</button><button className="btn g" onClick={newEstimate}>+ New estimate</button><button className="btn g" onClick={()=>go("ven")}>Vendor bill</button></div></div>
 
   <div className="k4">
    <div className="k" style={{"--c":overdueIn>0?"#c0392b":toCollect>0?"#d98200":"#2f9e44"} as any} onClick={()=>go("col")}><small>Money to collect</small><b>{inr(toCollect)}</b><span>{overdueIn>0?<em className="rd">{inr(overdueIn)} overdue</em>:toCollect>0?"Nothing overdue":"All collected"} · {custList.length} customer{custList.length===1?"":"s"}</span></div>
@@ -143,5 +143,8 @@ const CSS=`
 .dsh .ft{width:100%;border-collapse:collapse}.dsh .ft th{text-align:left;font-size:11.5px;color:#6b7b82;text-transform:uppercase;letter-spacing:.06em;padding:6px 8px;border-bottom:1px solid #dfe6e9}
 .dsh .ft td{padding:7px 8px;border-bottom:1px solid #edf1f3;font-size:13.5px}
 .dsh .pr{display:inline-block;width:90px;height:7px;background:#e3e9ec;border-radius:4px;vertical-align:middle;overflow:hidden}.dsh .pr i{display:block;height:100%;background:#2a9d8f}
+@media(max-width:700px){.dsh .dh{margin-bottom:12px}.dsh h1{font-size:18px;line-height:1.25}.dsh .da{display:grid;grid-template-columns:1fr 1fr;width:100%}.dsh .da .btn{padding:12px 8px;font-size:14px}
+ .dsh .k4{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.dsh .k{padding:11px 12px;border-left-width:5px;min-width:0}.dsh .k small{font-size:10.5px;letter-spacing:.03em}.dsh .k b{font-size:22px}.dsh .k span{font-size:11.5px}
+ .dsh .p{padding:13px 14px}.dsh .at{flex-wrap:wrap}.dsh .at>div{flex:1 1 60%}.dsh .at .btn{width:100%;padding:10px}.dsh .ft th:nth-child(3),.dsh .ft td:nth-child(3),.dsh .ft th:nth-child(5),.dsh .ft td:nth-child(5){display:none}.dsh .pr{width:50px}}
 @media(max-width:1100px){.dsh .k4{grid-template-columns:1fr 1fr}.dsh .r2,.dsh .r3,.dsh .r2b{grid-template-columns:1fr}.dsh .dh{flex-direction:column;align-items:flex-start}}
 `;

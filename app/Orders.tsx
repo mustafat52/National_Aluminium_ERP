@@ -4,7 +4,7 @@ import {useState} from "react";
 const inr=(n:number)=>"₹"+Math.round(n).toLocaleString("en-IN");
 const IT=["Pending","Cutting","Fabrication","Glazing","QC","Ready","Dispatched","Installed"];
 const paidOf=(o:any)=>(o.pay||[]).reduce((s:number,p:any)=>s+p.amt,0);
-const CSS=`.pl td.r,.pl th.r{text-align:right}.pl.kv td{padding:6px 10px;border-bottom:1px solid #e3e9ec}.pl.kv{max-width:420px}.pl.kv td,.pl.kv tr:last-child td{font:14px/1.4 inherit!important;font-family:inherit!important;font-size:14px!important}`;
+const CSS=`.pl td.r,.pl th.r{text-align:right}.pl.kv td{padding:6px 10px;border-bottom:1px solid #e3e9ec}.pl.kv{max-width:420px}.kvr{max-width:420px}.kvr div{display:flex;justify-content:space-between;padding:7px 4px;border-bottom:1px solid #e3e9ec;font-size:14px}.kvr b{font-weight:600}.kvr .bal{border-bottom:0;font-size:16px}.kvr .bal b{font-weight:700;color:#13222a}`;
 
 export default function Orders({O,setO,S,STAGES,qOf,sel,onSel,open,setOpen,onPay,go}:any){
  const[q,setQ]=useState(""),[showDone,setShowDone]=useState(false),[cf,setCf]=useState<number|null>(null);
@@ -15,15 +15,12 @@ export default function Orders({O,setO,S,STAGES,qOf,sel,onSel,open,setOpen,onPay
    <div className="row"><button className="btn g" onClick={()=>setOpen(false)}>← All orders</button></div>
    <h1 style={{marginBottom:2}}>{o.no} · {o.name}</h1>
    <p className="spec" style={{marginTop:0}}>{[o.site,o.phone,qOf(o)&&"Quotation "+qOf(o)].filter(Boolean).join(" · ")}</p>
-   <div className="card"><h3>Amount</h3><table className="pl kv"><tbody>
-    <tr><td>Order total</td><td className="r">{inr(o.total)}</td></tr>
-    <tr><td>Received</td><td className="r">{inr(paid)}</td></tr>
-    <tr><td><b>Balance to receive</b></td><td className="r"><b>{inr(bal)}</b></td></tr></tbody></table></div>
+   <div className="card"><h3>Amount</h3><div className="kvr"><div><span>Order total</span><b>{inr(o.total)}</b></div><div><span>Received</span><b>{inr(paid)}</b></div><div className="bal"><span>Balance to receive</span><b>{inr(bal)}</b></div></div></div>
    <div className="card"><h3>Order status</h3><div className="row" style={{margin:0}}>
     <select style={{maxWidth:260}} value={st} onChange={e=>{const v=+e.target.value;if(v!==st)setCf(v)}}>{STAGES.map((s:string,i:number)=><option key={s} value={i}>{i+1}. {s}</option>)}</select>
     {STAGES[st+1]&&<button className="btn s" onClick={()=>setCf(st+1)}>Move to {STAGES[st+1]}</button>}</div></div>
    {L.length>0&&<div className="card"><h3>Items</h3><div style={{overflowX:"auto"}}><table className="pl"><thead><tr><th>#</th><th>Item</th><th>Size</th><th>Qty</th><th>Stage</th></tr></thead><tbody>
-    {L.map((l:any,i:number)=><tr key={i}><td>{i+1}</td><td>{l.name}{l.loc?<div className="spec">{l.loc}</div>:null}</td><td>{l.w} × {l.h} {o.dim||"in"}</td><td>{l.qty}</td><td>{IT[(o.ist||[])[i]||0]}</td></tr>)}</tbody></table></div>
+    {L.map((l:any,i:number)=><tr key={i}><td>{i+1}</td><td>{l.name}{l.loc?<div className="spec">{l.loc}</div>:null}{l.desc?<div className="spec">{l.desc}</div>:null}</td><td>{l.w>0&&l.h>0?l.w+" × "+l.h+" "+(o.dim||"in"):"–"}</td><td>{l.qty}</td><td>{IT[(o.ist||[])[i]||0]}</td></tr>)}</tbody></table></div>
     <p className="spec">Item stages are changed on the Production board.</p></div>}
    <div className="card"><div className="row" style={{marginTop:0}}><h3 style={{margin:0}}>Payments</h3><div className="sp"/>
     {bal>0.5&&o.phone&&<a className="btn s g" style={{textDecoration:"none"}} target="_blank" href={"https://wa.me/91"+o.phone.replace(/\D/g,"").slice(-10)+"?text="+encodeURIComponent("Dear "+o.name+", a gentle reminder: "+inr(bal)+" is pending on "+o.no+". – "+S.name)}>WhatsApp reminder</a>}

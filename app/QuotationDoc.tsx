@@ -6,7 +6,7 @@ const f3=(n:number)=>(n||0).toLocaleString("en-IN",{minimumFractionDigits:3,maxi
 const TL=(t:string)=>(t||"").split("\n").map(x=>x.trim()).filter(Boolean);
 const dmy=(d:string)=>(d||"").split("-").reverse().join("-");
 const chunk=<T,>(a:T[],n:number)=>{const o:T[][]=[];for(let i=0;i<a.length;i+=n)o.push(a.slice(i,i+n));return o};
-type It={code:number;name:string;sys:string;glass:string;loc:string;W:number;H:number;qty:number;area:number;psf:number;unit:number;val:number;prof:string[];acc:string[];rem:string;spec:WinSpec};
+type It={desc:string;code:number;name:string;sys:string;glass:string;loc:string;W:number;H:number;qty:number;area:number;psf:number;unit:number;val:number;prof:string[];acc:string[];rem:string;spec:WinSpec};
 type Tk={k:"h"|"p"|"u";t:string;w:number};
 const wt=(s:string)=>Math.max(1,Math.ceil(s.length/112));
 
@@ -15,11 +15,12 @@ export default function QuotationDoc({q,t,S,P,calc}:{q:any;t:any;S:any;P:any[];c
  const f=q.dim==="mm"?1:25.4;
  const items:It[]=[];const extras:any[]=[];
  q.lines.forEach((l:any)=>{
-  if(l.custom){if(l.name)extras.push({d:l.name,qty:l.qty,u:l.uom||"nos",r:l.rate,a:l.qty*l.rate});return}
+  if(l.custom){if(l.name)extras.push({d:l.name,desc:"",qty:l.qty,u:l.uom||"nos",r:l.rate,a:l.qty*l.rate});return}
+  if(l.cp&&!(l.w>0&&l.h>0)){if(l.name){const c=calc(l,q.dim);extras.push({d:l.name,desc:l.desc||"",qty:l.qty||1,u:l.unit==="sqft"?"sq ft":l.unit==="rft"?"rft":"pcs",r:l.rate,a:c.amt})}return}
   if(!l.pid||!(l.w>0&&l.h>0))return;
   const p=P.find((x:any)=>x.id===l.pid)||{},c=calc(l,q.dim),qty=l.qty||1,area=c.bill,unit=c.amt/qty;
   const lay=(l.lay as Lay)||defLay(l.name),glass=l.gl||(p.glass&&p.glass!=="-"?p.glass:"")||"";
-  items.push({code:items.length+1,name:l.name,sys:l.sys||p.series||"",glass,loc:l.loc||"",W:Math.round(l.w*f),H:Math.round(l.h*f),qty,area,unit,psf:area?unit/area:0,val:c.amt,
+  items.push({desc:l.desc||"",code:items.length+1,name:l.name,sys:l.sys||p.series||"",glass,loc:l.loc||"",W:Math.round(l.w*f),H:Math.round(l.h*f),qty,area,unit,psf:area?unit/area:0,val:c.amt,
    prof:TL(p.prof),acc:TL(p.acc),rem:l.rem||"",
    spec:{lay,W:Math.round(l.w*f),H:Math.round(l.h*f),panels:2,mesh:lay==="slider"?(l.mesh??defMesh(l.name)):false,bf:l.bf||0,hinge:l.hinge==="R"?"R":"L",toughened:/tough/i.test(glass)}});
  });
@@ -69,10 +70,10 @@ export default function QuotationDoc({q,t,S,P,calc}:{q:any;t:any;S:any;P:any[];c
     <table className="in"><colgroup><col style={{width:"66%"}}/><col style={{width:"34%"}}/></colgroup><tbody>
     <tr><td className="hdr">Profile</td><td className="hdr">Accessories</td></tr>
     <tr><td className="ls">{x.prof.map((s,i)=><div key={i}>{s}</div>)}</td><td className="ls">{x.acc.map((s,i)=><div key={i}>{s}</div>)}</td></tr></tbody></table></td></tr>
-  <tr><td colSpan={4}><b>Remarks :</b> {x.rem}</td></tr></tbody></table>;
+  {x.desc&&<tr><td colSpan={4}><b>Description :</b> {x.desc}</td></tr>}<tr><td colSpan={4}><b>Remarks :</b> {x.rem}</td></tr></tbody></table>;
 
  const Totals=()=><>
-  {extras.length>0&&<table className="tt"><colgroup><col style={{width:"46%"}}/><col style={{width:"8%"}}/><col style={{width:"9%"}}/><col style={{width:"16%"}}/><col style={{width:"21%"}}/></colgroup><tbody><tr><td className="hdr" colSpan={5}>Additional items</td></tr>{extras.map((e,i)=><tr key={i}><td>{e.d}</td><td className="rr">{e.qty}</td><td>{e.u}</td><td className="rr">{f2(e.r)}</td><td className="rr">{f2(e.a)} INR</td></tr>)}</tbody></table>}
+  {extras.length>0&&<table className="tt"><colgroup><col style={{width:"46%"}}/><col style={{width:"8%"}}/><col style={{width:"9%"}}/><col style={{width:"16%"}}/><col style={{width:"21%"}}/></colgroup><tbody><tr><td className="hdr" colSpan={5}>Additional items</td></tr>{extras.map((e,i)=><tr key={i}><td>{e.d}{e.desc&&<div style={{fontSize:"7.8pt",color:"#444"}}>{e.desc}</div>}</td><td className="rr">{e.qty}</td><td>{e.u}</td><td className="rr">{f2(e.r)}</td><td className="rr">{f2(e.a)} INR</td></tr>)}</tbody></table>}
   <table className="tt"><tbody><tr><td className="hdr" colSpan={2}>Quote Total</td></tr>
    <tr><td><b>No. of Components</b></td><td className="rr"><b>{comps} Pcs</b></td></tr>
    <tr><td><b>Total Area</b></td><td className="rr"><b>{f2(area)} Sq.Ft.</b></td></tr>

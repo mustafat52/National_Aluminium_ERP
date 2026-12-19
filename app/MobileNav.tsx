@@ -8,13 +8,14 @@ const IC:Record<string,JSX.Element>={
  enq:<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>,
  visit:<svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>,
  work:<svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12h6M9 16h4"/></svg>,
+ col:<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 8h6M9 11h6M9 8c4 0 4 5 0 5l4 4"/></svg>,
  more:<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></svg>};
-const MAIN:[string,string][]=[["dash","Home"],["enq","Enquiries"],["visit","Visits"],["work","Orders"]];
+const MAIN:[string,string][]=[["dash","Home"],["enq","Quotes"],["col","Collect"],["work","Orders"]];
 const SECTIONS:[string,[string,string,string][]][]=[
- ["Sell",[["quo","Sales","❐"],["cus","Customers","☺"]]],
+ ["Today",[["rem","Reminders","✆"],["visit","Site visits","◉"],["cus","Customers","☺"],["quo","Sales","❐"]]],
+ ["Money",[["ven","Vendors","▣"],["exp","Expenses","₹"],["rep","Reports","₹"]]],
  ["Factory",[["pro","Production board","◈"],["bar","Bar cutting","◈"]]],
  ["Products & rates",[["prod","Products","◫"],["rates","Rate sheet","◫"],["recipes","Recipes","◫"],["cost","Costing","◫"]]],
- ["Money",[["exp","Expenses","₹"],["rep","Reports","₹"]]],
  ["Admin",[["set","Settings","☰"],["act","Activity log","☰"]]]];
 /** Phone navigation: top bar (screen title + save status), five bottom tabs and a "More" sheet for everything else. Hidden on desktop by CSS. */
 export default function MobileNav({GR,tab,title,nav}:{GR:G[];tab:string;title:string;nav:(t:string)=>void}){

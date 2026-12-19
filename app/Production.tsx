@@ -39,7 +39,7 @@ export default function Production({O,setO,S,go,P,qOf,sel,onSel}:any){
     <tr key={o.id}><td colSpan={6} style={{background:"#eef3f5"}}><div className="row" style={{margin:0}}><b>{o.no} · {o.name}</b><span className="spec">{[o.site,qOf(o)&&"Quotation "+qOf(o)].filter(Boolean).join(" · ")}</span><div className="sp"/>
      {(o.lines||[]).length>0&&<><button className="btn s g" onClick={()=>setJc(o)}>Job card</button><button className="btn s g" disabled={!ok} title={ok?"":"No cutting recipe for these items yet"} onClick={()=>cut(o)}>Bar cutting</button></>}</div></td></tr>,
     ...(!(o.lines||[]).length?[<tr key={o.id+"x"}><td colSpan={6} className="spec">Created before items were linked. Convert the quotation again.</td></tr>]:rows(o).map((x:any)=><tr key={o.id+x.i}>
-     <td>{x.i+1}</td><td>{x.l.name}{x.l.loc?<div className="spec">{x.l.loc}</div>:null}</td><td>{x.l.w} × {x.l.h} {o.dim||"in"}</td><td>{x.l.qty}</td>
+     <td>{x.i+1}</td><td>{x.l.name}{x.l.loc?<div className="spec">{x.l.loc}</div>:null}{x.l.desc?<div className="spec">{x.l.desc}</div>:null}</td><td>{x.l.w>0&&x.l.h>0?x.l.w+" × "+x.l.h+" "+(o.dim||"in"):"–"}</td><td>{x.l.qty}</td>
      <td><select value={x.s} onChange={e=>ask(o,x.i,+e.target.value)}>{IS.map((t,si)=><option key={t} value={si}>{t}</option>)}</select></td>
      <td><button className="btn s" disabled={x.s>=7} onClick={()=>ask(o,x.i,x.s+1)}>{x.s>=7?"Done":"→ "+IS[x.s+1]}</button></td></tr>))]})}
    </tbody></table></div>
