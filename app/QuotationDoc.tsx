@@ -20,7 +20,7 @@ export default function QuotationDoc({q,t,S,P,calc}:{q:any;t:any;S:any;P:any[];c
   if(!l.pid||!(l.w>0&&l.h>0))return;
   const p=P.find((x:any)=>x.id===l.pid)||{},c=calc(l,q.dim),qty=l.qty||1,area=c.bill,unit=c.amt/qty;
   const lay=(l.lay as Lay)||defLay(l.name),glass=l.gl||(p.glass&&p.glass!=="-"?p.glass:"")||"";
-  items.push({pc:l.unit==="pc",rt:l.rate,desc:l.desc||"",code:items.length+1,name:l.name,sys:l.sys||p.series||"",glass,loc:l.loc||"",W:Math.round(l.w*f),H:Math.round(l.h*f),qty,area,unit,psf:area?unit/area:0,val:c.amt,
+  items.push({pc:!!l.pw||l.unit==="pc",rt:c.win,desc:l.desc||"",code:items.length+1,name:l.name,sys:l.sys||p.series||"",glass,loc:l.loc||"",W:Math.round(l.w*f),H:Math.round(l.h*f),qty,area,unit,psf:area?unit/area:0,val:c.amt,
    prof:TL(p.prof),acc:TL(p.acc),rem:l.rem||"",
    spec:{lay,W:Math.round(l.w*f),H:Math.round(l.h*f),panels:2,mesh:lay==="slider"?(l.mesh??defMesh(l.name)):false,bf:l.bf||0,hinge:l.hinge==="R"?"R":"L",toughened:/tough/i.test(glass)}});
  });

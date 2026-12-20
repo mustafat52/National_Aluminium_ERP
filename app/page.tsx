@@ -28,7 +28,7 @@ const need=(n:string,c:any):any=>c||(()=><div className="card" style={{borderLef
 const Costing=need("Costing",CostingX),BarCutting=need("BarCutting",BarCuttingX),Production=need("Production",ProductionX),RateSheet=need("RateSheet",RateSheetX),CostModels=need("CostModels",CostModelsX),Recipes=need("Recipes",RecipesX),SiteVisit=need("SiteVisit",SiteVisitX),JobPicker=need("JobPicker",JobPickerX);
 type Unit="sqft"|"rft"|"pc";
 type P={id:string;name:string;cat:string;series:string;glass:string;finish:string;unit:Unit;rate:number;minArea:number;desc:string;recipe?:string;lay?:string;prof?:string;acc?:string};
-type L={pid:string;name:string;spec:string;unit:Unit;minArea:number;rate:number;ov:boolean;w:number;h:number;qty:number;add:string[];custom?:boolean;uom?:string;mv?:string;cp?:boolean;desc?:string;lay?:string;mesh?:boolean;bf?:number;hinge?:string;loc?:string;gl?:string;sys?:string;rem?:string};
+type L={pid:string;name:string;spec:string;unit:Unit;minArea:number;rate:number;ov:boolean;w:number;h:number;qty:number;add:string[];custom?:boolean;uom?:string;mv?:string;pw?:boolean;cp?:boolean;desc?:string;lay?:string;mesh?:boolean;bf?:number;hinge?:string;loc?:string;gl?:string;sys?:string;rem?:string};
 type Q={enq?:string;id:string;no:string;date:string;name:string;phone:string;email:string;addr:string;site:string;dim:"in"|"mm";lines:L[];disc:number;valid:number;status:string;ver:number;subject?:string;terms?:string[];note?:string;gst?:boolean;gstRate?:number;gstType?:string};
 type En={id:string;name:string;phone:string;src:string;req:string;status:string;date:string};
 type Pay={amt:number;date:string;mode:string;note:string;ref?:string;rno?:string;rv?:boolean};
@@ -85,13 +85,13 @@ function useLS<T>(k:string,d:T):[T,Dispatch<SetStateAction<T>>]{
  return[v,s];
 }
 function calc(l:L,dim:"in"|"mm"){
- if(l.custom)return{area:0,bill:0,amt:l.qty*l.rate};
+ if(l.custom)return{area:0,bill:0,amt:l.qty*l.rate,win:l.rate};
  const f=dim==="mm"?1/25.4:1,r=(v:number)=>Math.ceil((v*f)/3)*3;
  const area=(r(l.w)*r(l.h))/144,bill=Math.max(area,l.minArea);
  const base=l.unit==="sqft"?bill*l.rate:l.unit==="rft"?(r(l.w)/12)*l.rate:l.rate*Math.max(1,0)+0;
  const pcBase=l.unit==="pc"?l.rate:base;
  const add=l.add.reduce((s,a)=>s+ADD[a]*bill,0);
- return{area,bill,amt:(pcBase+add)*l.qty};
+ return{area,bill,amt:(pcBase+add)*l.qty,win:pcBase};
 }
 const tot=(q:Q)=>{const sub=q.lines.reduce((s,l)=>s+calc(l,q.dim).amt,0),d=sub*q.disc/100,taxable=sub-d,gst=q.gst?taxable*(q.gstRate??18)/100:0;return{sub,d,taxable,gst,total:taxable+gst}};
 const specOf=(p:P)=>[p.series,p.glass,p.finish].filter(x=>x&&x!=="-").join(" · ")+(p.desc?" — "+p.desc:"");
@@ -145,16 +145,13 @@ export default function App(){
  const newQ=(e?:En):Q=>({id:uid(),no:nxt(),date:today(),name:e?.name||"",phone:e?.phone||"",email:"",addr:"",site:"",dim:"mm",lines:[],disc:0,valid:15,status:"Draft",ver:1});
  const collected=O.reduce((s,o)=>s+o.pay.reduce((a,p)=>a+p.amt,0),0),ordTotal=O.reduce((s,o)=>s+o.total,0);
  const nav=(t:string)=>{if(t==="ord")setOOpen(false);setTab(t);setView(null);setDq(null)};
- const GR:[string,string,string,[string,string][]][]=[
-  ["dash","Dashboard","▦",[]],
-  ["sales","Sales","✉",[["enq","Enquiries & quotes"],["visit","Site visits"],["quo","Accepted jobs"],["cus","Customers"]]],
-  ["work","Production","◈",[["ord","Orders & payments"],["pro","Production board"],["bar","Bar cutting"]]],
-  ["money","Money","₹",[["col","Collections"],["rem","Reminders"],["ven","Vendors"],["exp","Expenses"],["rep","Reports"]]],
-  ["setup","Setup","☰",[["prod","Products"],["rates","Rate sheet"],["recipes","Recipes"],["cost","Costing"],["set","Settings"],["act","Activity log"]]]];
+ const GR:[string,string,string,[string,string][]][]=[["dash","Dashboard","▦",[]],["enq","Enquiries","✉",[]],["visit","Site visits","◉",[]],["quo","Sales","❐",[]],["cus","Customers","☺",[]],["col","Collections","☷",[]],["rem","Reminders","✆",[]],["ven","Vendors","▣",[]],["acc","Accounts","₹",[["exp","Expenses"],["rep","Reports"]]],["work","Orders & Production","◈",[["ord","Orders & payments"],["pro","Production board"],["bar","Bar cutting"]]],["cat","Products & Costing","◫",[["prod","Products"],["rates","Rate sheet"],["recipes","Recipes"],["cost","Costing"]]],["adm","Settings","☰",[["set","Settings"],["act","Activity log"]]]];
+/** Small headings in the sidebar: every page stays visible, just grouped so it is easy to find. */
+const SIDE_HEAD:Record<string,string>={enq:"Sell",col:"Money",work:"Factory",adm:"Admin"};
  const grp=GR.find(g=>g[0]===tab||g[3].some(x=>x[0]===tab));
  const title=(grp&&grp[3].length>1?grp[3].find(x=>x[0]===tab)?.[1]:grp?.[1])||"National Glass";
   return<><MobileNav GR={GR} tab={tab} title={title} nav={nav}/><div className="side"><div className="brand"><div className="logo">NG</div><div><b>National Glass</b><small>&amp; Aluminium</small></div></div>
- {GR.map(g=><button key={g[0]} className={grp===g?"on":""} onClick={()=>nav(g[3].length?g[3][0][0]:g[0])}><span className="i">{g[2]}</span>{g[1]}</button>)}
+ {GR.map(g=><div key={g[0]} style={{display:"contents"}}>{SIDE_HEAD[g[0]]&&<div className="sgl">{SIDE_HEAD[g[0]]}</div>}<button className={grp===g?"on":""} onClick={()=>nav(g[3].length?g[3][0][0]:g[0])}><span className="i">{g[2]}</span>{g[1]}</button></div>)}
  <div className="sp"/><SyncBadge/>{process.env.NEXT_PUBLIC_SEED_DEMO==="1"&&<button onClick={()=>{if(confirm("Reset all demo data?")){localStorage.clear();location.reload()}}}>Reset demo</button>}</div>
  <div className="main">
  {grp&&grp[3].length>1&&<div className="subtabs noprint" data-n={grp[3].length}>{grp[3].map(([k,n])=><button key={k} className={tab===k?"on":""} onClick={()=>nav(k)}>{n}</button>)}</div>}
@@ -218,16 +215,19 @@ export default function App(){
  {tab==="cost"&&<><div className="row">{[...Object.values(MOD).filter(m=>m.id!=="upvc82").map(m=>[m.id,m.label==="Normal 2 track"||m.label==="Normal 3 track"?"Aluminium "+m.label.replace("Normal ",""):m.parent?"Aluminium 2 track + grill":m.label]),["upvc","uPVC 82 · 2.5 track"],["__new","+ New calculator"]].map(([id,t])=><button key={id} className={"chip"+(cmSel===id?" on":"")} onClick={()=>setCmSel(id)}>{t}</button>)}</div>
   {cmSel==="upvc"?<Costing onSave={(p:any)=>{setP(a=>[...a.filter(x=>x.id!==p.id),p]);setTab("prod")}}/>:cmSel==="__new"?<NewCalc CM={CM} setCM={setCM} P={P} MOD={MOD} onCreated={setCmSel}/>:<CostModels CM={CM} setCM={setCM} sel={cmSel} P={P} onGone={()=>setCmSel("alu-2t")}/>}</>}
 
- {tab==="quo"&&!dq&&!view&&<><h1>Accepted jobs</h1><p className="spec" style={{marginTop:-8}}>Accepted quotations whose work has started. Drafts and quotations waiting for an answer are under Enquiries &amp; quotes.</p><div className="row"><button className="btn g" onClick={()=>setTab("enq")}>Go to Enquiries</button></div>
+ {tab==="quo"&&!dq&&!view&&<><h1>Sales</h1><p className="spec" style={{marginTop:-8}}>Accepted quotations whose work has started. Drafts and quotations waiting for an answer are in Enquiries.</p><div className="row"><button className="btn g" onClick={()=>setTab("enq")}>Go to Enquiries</button></div>
  <div className="card"><table><thead><tr><th>No.</th><th>Customer</th><th>Date</th><th>Total</th><th>Work stage</th><th></th></tr></thead><tbody>
  {Qs.map(q=>{const o=O.find(x=>x.no===oNo(q.no));return<tr key={q.id}><td>{q.no} <span className="tag">v{q.ver}</span></td><td>{q.name}</td><td>{q.date}</td><td>{inr(tot(q).total)}</td><td><span className="tag" style={{background:"#e1f2e6",color:"#1d6b35"}}>{o?STAGES[o.stage]:"–"}</span></td><td><button className="btn s g" onClick={()=>setView(q)}>View / Print</button> <button className="btn s" onClick={()=>{if(o){setOSel(o.id);setOOpen(true)}setTab("ord")}}>Open order →</button></td></tr>})}</tbody></table>{!Qs.length&&<p className="spec">Nothing here yet. A quotation moves here once it is accepted and work has started (converted to an order).</p>}</div></>}
  {(tab==="quo"||tab==="enq")&&dq&&(()=>{const q=dq,t=tot(q),ex=Q.some(x=>x.id===q.id),isEst=q.status==="Estimate",set=(k:string,v:any)=>setDq({...q,[k]:v}),upL=(i:number,p:Partial<L>)=>set("lines",q.lines.map((l,j)=>j===i?fixL({...l,...p},q.dim):l));
- const pick=(i:number,id:string)=>{if(id==="__custom"){const l=q.lines[i];upL(i,{pid:"__custom",cp:true,name:"",desc:"",spec:"",unit:"pc",minArea:0,rate:0,ov:true,w:0,h:0,qty:l.qty||1,add:[],lay:"fixed",mesh:false,bf:0,mv:undefined});return}const p=P.find(x=>x.id===id);if(p)upL(i,{cp:false,desc:"",pid:p.id,name:p.name,spec:specOf(p),unit:p.unit,minArea:p.minArea,rate:p.rate,ov:false,lay:(p.lay as any)||defLay(p.name),mesh:defMesh(p.name),bf:0})};
+ const pick=(i:number,id:string)=>{if(id==="__custom"){const l=q.lines[i];upL(i,{pid:"__custom",cp:true,name:"",desc:"",spec:"",unit:"pc",minArea:0,rate:0,ov:true,w:0,h:0,qty:l.qty||1,add:[],lay:"fixed",mesh:false,bf:0,mv:undefined});return}const p=P.find(x=>x.id===id);if(p)upL(i,{cp:false,pw:false,desc:"",pid:p.id,name:p.name,spec:specOf(p),unit:p.unit,minArea:p.minArea,rate:p.rate,ov:false,lay:(p.lay as any)||defLay(p.name),mesh:defMesh(p.name),bf:0})};
  /** Another size of the same product: copies product, rate, options and add-ons; size, qty and location start fresh. */
  /** How the rate is given: the product's own basis (usually per sq ft) or per window. */
  const natU=(l:L)=>P.find(x=>x.id===l.pid)?.unit||"sqft";
- const perWin=(l:L)=>!l.cp&&l.unit==="pc"&&natU(l)!=="pc";
- const setBasis=(i:number,l:L,v:string)=>{if(v==="win")upL(i,{unit:"pc",ov:true,rate:0});else{const p=P.find(x=>x.id===l.pid);upL(i,{unit:natU(l),ov:false,rate:p?.rate||0})}};
+ const isPw=(l:L)=>!l.cp&&!!l.pw;
+ const typedPw=(l:L)=>isPw(l)&&l.unit==="pc"&&natU(l)!=="pc";
+ const setBasis=(i:number,l:L,v:string)=>{if(v==="win")upL(i,{pw:true});else{const p=P.find(x=>x.id===l.pid);upL(i,{pw:false,unit:natU(l),ov:false,rate:p?.rate||0})}};
+ const typePw=(i:number,l:L)=>upL(i,{unit:"pc",ov:true,rate:Math.round(calc(l,q.dim).win)});
+ const calcPw=(i:number,l:L)=>{const p=P.find(x=>x.id===l.pid);upL(i,{unit:natU(l),ov:false,rate:p?.rate||0})};
  const addSize=(i:number)=>{const l=q.lines[i];set("lines",[...q.lines.slice(0,i+1),fixL({...l,w:0,h:0,qty:1,loc:"",rem:""},q.dim),...q.lines.slice(i+1)])};
  /** "2896 x 2438 x 2 Hall" per line -> width x height [x qty] [location] */
  const applyBulk=()=>{if(!bulk)return;const i=bulk.i,l=q.lines[i],rows:{w:number;h:number;qty:number;loc:string}[]=[];
@@ -258,8 +258,12 @@ export default function App(){
   :<div><b style={{fontSize:16}}>{l.name}</b><div className="spec">{l.spec}</div></div>}</div>
  <div className="qin"><Fld l={`Width (${q.dim})`}><input type="number" value={l.w||""} onChange={x=>upL(i,{w:+x.target.value})}/></Fld><Fld l={`Height (${q.dim})`}><input type="number" value={l.h||""} onChange={x=>upL(i,{h:+x.target.value})}/></Fld>
  <Fld l="Quantity"><input type="number" min={1} value={l.qty} onChange={x=>upL(i,{qty:Math.max(1,+x.target.value)})}/></Fld>
- {l.cp?<Fld l="Amount"><b style={{fontSize:22}}>{inr(c.amt)}</b></Fld>:<Fld l={perWin(l)?"Rate ₹ per window":l.ov?"Special rate ₹":"Rate ₹ (locked)"}><div style={{display:"flex",gap:6}}><input type="number" style={{flex:1,minWidth:0}} disabled={!l.ov} value={l.rate||(perWin(l)?"":l.rate)} placeholder={perWin(l)?"Enter rate":""} onChange={x=>upL(i,{rate:+x.target.value})}/>
-  {natU(l)!=="pc"&&<select style={{width:116,flex:"none"}} title="How the rate is given" value={perWin(l)?"win":"std"} onChange={x=>setBasis(i,l,x.target.value)}><option value="std">per {natU(l)==="rft"?"running ft":"sq ft"}</option><option value="win">per window</option></select>}</div></Fld>}</div>
+ {l.cp?<Fld l="Amount"><b style={{fontSize:22}}>{inr(c.amt)}</b></Fld>:(()=>{const nat=natU(l),pw=isPw(l),typed=typedPw(l),w=calc(l,q.dim);
+  return<div><div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-end",gap:6}}><label style={{margin:0,whiteSpace:"nowrap"}}>Rate ₹</label>
+   {nat!=="pc"&&<select title="How the rate is shown" style={{width:"auto",minHeight:0,padding:"2px 22px 2px 8px",fontSize:12}} value={pw?"win":"std"} onChange={x=>setBasis(i,l,x.target.value)}><option value="std">per {nat==="rft"?"running ft":"sq ft"}</option><option value="win">per window</option></select>}</div>
+   {pw?(typed?<input type="number" value={l.rate||""} placeholder="Rate per window" onChange={x=>upL(i,{rate:+x.target.value})}/>:<input disabled value={w.win>0?Math.round(w.win).toLocaleString("en-IN"):""} placeholder="Enter size"/>):<input type="number" disabled={!l.ov} value={l.rate} onChange={x=>upL(i,{rate:+x.target.value})}/>}
+   {!pw&&l.ov&&<div className="spec" style={{marginTop:4}}>Special rate</div>}
+   {pw&&<div className="spec" style={{marginTop:4}}>{typed?<a style={{cursor:"pointer",color:"#1f7a85"}} onClick={()=>calcPw(i,l)}>Use the calculated rate instead</a>:<>{l.unit==="sqft"&&w.bill>0?"₹"+(+l.rate).toFixed(2)+" × "+w.bill.toFixed(2)+" sq ft (this window's size). ":"Worked out from the size. "}<a style={{cursor:"pointer",color:"#1f7a85"}} onClick={()=>typePw(i,l)}>Type my own rate</a></>}</div>}</div>})()}</div>
  <div className="qin" style={{gridTemplateColumns:"repeat(auto-fit,minmax(140px,1fr))"}}><Fld l="Location"><input value={l.loc||""} placeholder="Hall, Bedroom 1…" onChange={x=>upL(i,{loc:x.target.value})}/></Fld>
  {!(l.cp&&!(l.w>0&&l.h>0))&&<Fld l="Window layout (drawing)"><select value={l.lay||defLay(l.name)} onChange={x=>upL(i,{lay:x.target.value})}>{LAYOUTS.map(a=><option key={a.id} value={a.id}>{a.label}</option>)}</select></Fld>}
  {(l.lay||defLay(l.name))==="slider"&&<Fld l="Mesh shutter"><select value={(l.mesh??defMesh(l.name))?"y":"n"} onChange={x=>upL(i,{mesh:x.target.value==="y"})}><option value="y">With mesh</option><option value="n">No mesh</option></select></Fld>}
@@ -267,11 +271,11 @@ export default function App(){
  {(l.lay||defLay(l.name))==="casement"&&<Fld l="Hinge side"><select value={l.hinge||"L"} onChange={x=>upL(i,{hinge:x.target.value})}><option value="L">Left</option><option value="R">Right</option></select></Fld>}
  {!(l.cp&&!(l.w>0&&l.h>0))&&<Fld l="Glass (blank = product's)"><input value={l.gl||""} placeholder={P.find(x=>x.id===l.pid)?.glass||""} onChange={x=>upL(i,{gl:x.target.value})}/></Fld>}
  <Fld l="Remarks"><input value={l.rem||""} onChange={x=>upL(i,{rem:x.target.value})}/></Fld></div>
- {l.pid&&!(l.rate>0)&&<div className="spec" style={{color:"#b3382c",margin:"8px 0",fontWeight:600}}>⚠ No rate set for this product. Add one in Products &amp; Costing → Rate sheet, or tick “Special rate” and type a rate here.</div>}
+ {l.pid&&!(l.rate>0)&&<div className="spec" style={{color:"#b3382c",margin:"8px 0",fontWeight:600}}>{typedPw(l)?"⚠ Type the rate per window above.":isPw(l)?"⚠ No sq ft rate is set for this product, so the window price cannot be worked out. Add one in Products & Costing → Rate sheet, or choose “Type my own rate”.":"⚠ No rate set for this product. Add one in Products & Costing → Rate sheet, or tick “Special rate” and type a rate here."}</div>}
  {(()=>{const vs=variantsOf(l.pid,MODL),mm=vs.find(v=>v.id===l.mv)||vs[0],msg=mm?limitMsg(mm,l.h,l.w,q.dim):"";return msg?<div className="spec" style={{color:"#b9793a",margin:"6px 0",fontWeight:600}}>⚠ {msg} You can still quote it, but check with the factory first.</div>:null})()}
  {(()=>{const vs=variantsOf(l.pid,MODL);return vs.length>1?<div className="tgs"><span className="spec" style={{alignSelf:"center"}}>Variant</span>{vs.map(v=><button key={v.id} className={"tg"+((l.mv||vs[0].id)===v.id?" on":"")} onClick={()=>upL(i,{mv:v.id})}>{v.label}</button>)}</div>:null})()}
  <div className="tgs">{Object.keys(ADD).map(a=><button key={a} className={"tg"+(l.add.includes(a)?" on":"")} onClick={()=>upL(i,{add:l.add.includes(a)?l.add.filter(z=>z!==a):[...l.add,a]})}>{a} · ₹{ADD[a]}/sqft</button>)}
- <div className="sp"/>{!perWin(l)&&<button className={"tg"+(l.ov?" on":"")} onClick={()=>upL(i,{ov:!l.ov})}>Special rate</button>}</div>
+ <div className="sp"/>{!isPw(l)&&<button className={"tg"+(l.ov?" on":"")} onClick={()=>upL(i,{ov:!l.ov})}>Special rate</button>}</div>
  <div className="kv"><span>Billed size <b style={{all:"unset",color:"#1d2a30",fontWeight:600}}>{rd(l.w)}″ × {rd(l.h)}″</b></span><span>Area {c.area.toFixed(2)} sqft · billed {c.bill.toFixed(2)} sqft</span><b>{inr(c.amt)}</b></div>{P.find(x=>x.id===l.pid)?.recipe==="upvc80-25t"&&l.w>0&&l.h>0&&(()=>{const mm=q.dim==="mm"?1:25.4,o=run([{h:l.h*mm,w:l.w*mm,q:l.qty}],RC,false),m=+(S.margin??25),pr=c.amt-o.cost,pf=o.cost?pr*100/o.cost:0,sug=o.cost*(1+m/100)/(c.bill*l.qty);
  return<div className={"cc"+(pr<=0?" bad":pf<m?" low":"")}><b>Cost check · owner only</b><span>Cost to make {inr(o.cost)}</span><span>Your price {inr(c.amt)}</span><span>Profit <em>{inr(pr)} ({pf.toFixed(0)}%)</em></span><span>{pr<=0?"Below cost!":pf<m?"Below your "+m+"% target":"Healthy margin"}</span><div className="sp"/><span>Suggested ₹{Math.round(sug)}/sq ft</span><button className="btn s" onClick={()=>upL(i,{rate:Math.round(sug),ov:true})}>Use suggested rate</button></div>})()}</div>
  :<div className="spec" style={{padding:16}}>Choose a product above. Specs, description and rate fill in automatically.</div>}</div>})}</div><div className="card"><h3>3 · Subject, terms &amp; note</h3><label>Line below “Dear sir,”</label><input value={q.subject??"We are pleased to submit our best quotation for ;"} onChange={x=>set("subject",x.target.value)}/><br/><br/>

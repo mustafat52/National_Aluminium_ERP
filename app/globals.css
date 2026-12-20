@@ -387,3 +387,8 @@ label{font:500 12.5px 'IBM Plex Sans';letter-spacing:.1px;text-transform:none;co
 @media print{.doc{zoom:1!important;width:auto!important;max-width:none!important}.mbar,.mnav,.msh,.msh-bg{display:none!important}.main{padding:0!important}}
 /* phone: the page tabs (e.g. Collections / Reminders / Vendors…) stay in one swipeable row */
 @media(max-width:700px){.subtabs,.subtabs[data-n]{display:flex!important;flex-wrap:nowrap;overflow-x:auto;gap:6px;margin:0 0 12px;padding:0 0 4px;-webkit-overflow-scrolling:touch;scrollbar-width:none}.subtabs::-webkit-scrollbar{display:none}.subtabs button{flex:none;min-height:38px;padding:8px 14px;white-space:nowrap}}
+
+/* sidebar: small section headings over the full menu */
+.side .sgl{font:600 10.5px "IBM Plex Sans";letter-spacing:.16em;text-transform:uppercase;color:#6f858f;padding:14px 12px 4px}
+@media(min-width:701px){.side button{padding-top:5px;padding-bottom:5px}.side button .i{width:22px;height:22px}.side .sgl{padding:10px 12px 3px}.side .brand{margin-bottom:0;padding-top:6px;padding-bottom:8px}}
+@media(max-width:700px){.side .sgl{display:none}}
