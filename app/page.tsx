@@ -145,7 +145,12 @@ export default function App(){
  const newQ=(e?:En):Q=>({id:uid(),no:nxt(),date:today(),name:e?.name||"",phone:e?.phone||"",email:"",addr:"",site:"",dim:"mm",lines:[],disc:0,valid:15,status:"Draft",ver:1});
  const collected=O.reduce((s,o)=>s+o.pay.reduce((a,p)=>a+p.amt,0),0),ordTotal=O.reduce((s,o)=>s+o.total,0);
  const nav=(t:string)=>{if(t==="ord")setOOpen(false);setTab(t);setView(null);setDq(null)};
- const GR:[string,string,string,[string,string][]][]=[["dash","Dashboard","▦",[]],["enq","Enquiries","✉",[]],["visit","Site visits","◉",[]],["quo","Sales","❐",[]],["cus","Customers","☺",[]],["col","Collections","☷",[]],["rem","Reminders","✆",[]],["ven","Vendors","▣",[]],["work","Orders & Production","◈",[["ord","Orders & payments"],["pro","Production board"],["bar","Bar cutting"]]],["cat","Products & Costing","◫",[["prod","Products"],["rates","Rate sheet"],["recipes","Recipes"],["cost","Costing"]]],["acc","Accounts","₹",[["exp","Expenses"],["rep","Reports"]]],["adm","Settings","☰",[["set","Settings"],["act","Activity log"]]]];
+ const GR:[string,string,string,[string,string][]][]=[
+  ["dash","Dashboard","▦",[]],
+  ["sales","Sales","✉",[["enq","Enquiries & quotes"],["visit","Site visits"],["quo","Accepted jobs"],["cus","Customers"]]],
+  ["work","Production","◈",[["ord","Orders & payments"],["pro","Production board"],["bar","Bar cutting"]]],
+  ["money","Money","₹",[["col","Collections"],["rem","Reminders"],["ven","Vendors"],["exp","Expenses"],["rep","Reports"]]],
+  ["setup","Setup","☰",[["prod","Products"],["rates","Rate sheet"],["recipes","Recipes"],["cost","Costing"],["set","Settings"],["act","Activity log"]]]];
  const grp=GR.find(g=>g[0]===tab||g[3].some(x=>x[0]===tab));
  const title=(grp&&grp[3].length>1?grp[3].find(x=>x[0]===tab)?.[1]:grp?.[1])||"National Glass";
   return<><MobileNav GR={GR} tab={tab} title={title} nav={nav}/><div className="side"><div className="brand"><div className="logo">NG</div><div><b>National Glass</b><small>&amp; Aluminium</small></div></div>
@@ -213,7 +218,7 @@ export default function App(){
  {tab==="cost"&&<><div className="row">{[...Object.values(MOD).filter(m=>m.id!=="upvc82").map(m=>[m.id,m.label==="Normal 2 track"||m.label==="Normal 3 track"?"Aluminium "+m.label.replace("Normal ",""):m.parent?"Aluminium 2 track + grill":m.label]),["upvc","uPVC 82 · 2.5 track"],["__new","+ New calculator"]].map(([id,t])=><button key={id} className={"chip"+(cmSel===id?" on":"")} onClick={()=>setCmSel(id)}>{t}</button>)}</div>
   {cmSel==="upvc"?<Costing onSave={(p:any)=>{setP(a=>[...a.filter(x=>x.id!==p.id),p]);setTab("prod")}}/>:cmSel==="__new"?<NewCalc CM={CM} setCM={setCM} P={P} MOD={MOD} onCreated={setCmSel}/>:<CostModels CM={CM} setCM={setCM} sel={cmSel} P={P} onGone={()=>setCmSel("alu-2t")}/>}</>}
 
- {tab==="quo"&&!dq&&!view&&<><h1>Sales</h1><p className="spec" style={{marginTop:-8}}>Accepted quotations whose work has started. Drafts and quotations waiting for an answer are in Enquiries.</p><div className="row"><button className="btn g" onClick={()=>setTab("enq")}>Go to Enquiries</button></div>
+ {tab==="quo"&&!dq&&!view&&<><h1>Accepted jobs</h1><p className="spec" style={{marginTop:-8}}>Accepted quotations whose work has started. Drafts and quotations waiting for an answer are under Enquiries &amp; quotes.</p><div className="row"><button className="btn g" onClick={()=>setTab("enq")}>Go to Enquiries</button></div>
  <div className="card"><table><thead><tr><th>No.</th><th>Customer</th><th>Date</th><th>Total</th><th>Work stage</th><th></th></tr></thead><tbody>
  {Qs.map(q=>{const o=O.find(x=>x.no===oNo(q.no));return<tr key={q.id}><td>{q.no} <span className="tag">v{q.ver}</span></td><td>{q.name}</td><td>{q.date}</td><td>{inr(tot(q).total)}</td><td><span className="tag" style={{background:"#e1f2e6",color:"#1d6b35"}}>{o?STAGES[o.stage]:"–"}</span></td><td><button className="btn s g" onClick={()=>setView(q)}>View / Print</button> <button className="btn s" onClick={()=>{if(o){setOSel(o.id);setOOpen(true)}setTab("ord")}}>Open order →</button></td></tr>})}</tbody></table>{!Qs.length&&<p className="spec">Nothing here yet. A quotation moves here once it is accepted and work has started (converted to an order).</p>}</div></>}
  {(tab==="quo"||tab==="enq")&&dq&&(()=>{const q=dq,t=tot(q),ex=Q.some(x=>x.id===q.id),isEst=q.status==="Estimate",set=(k:string,v:any)=>setDq({...q,[k]:v}),upL=(i:number,p:Partial<L>)=>set("lines",q.lines.map((l,j)=>j===i?fixL({...l,...p},q.dim):l));

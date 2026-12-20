@@ -385,3 +385,5 @@ label{font:500 12.5px 'IBM Plex Sans';letter-spacing:.1px;text-transform:none;co
 
 @media(max-width:900px){.vt:has(h1) .sp{display:none}.vt:has(h1) .btn{flex:1}}
 @media print{.doc{zoom:1!important;width:auto!important;max-width:none!important}.mbar,.mnav,.msh,.msh-bg{display:none!important}.main{padding:0!important}}
+/* phone: the page tabs (e.g. Collections / Reminders / Vendors…) stay in one swipeable row */
+@media(max-width:700px){.subtabs,.subtabs[data-n]{display:flex!important;flex-wrap:nowrap;overflow-x:auto;gap:6px;margin:0 0 12px;padding:0 0 4px;-webkit-overflow-scrolling:touch;scrollbar-width:none}.subtabs::-webkit-scrollbar{display:none}.subtabs button{flex:none;min-height:38px;padding:8px 14px;white-space:nowrap}}
