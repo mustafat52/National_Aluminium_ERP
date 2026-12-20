@@ -6,7 +6,7 @@ const f3=(n:number)=>(n||0).toLocaleString("en-IN",{minimumFractionDigits:3,maxi
 const TL=(t:string)=>(t||"").split("\n").map(x=>x.trim()).filter(Boolean);
 const dmy=(d:string)=>(d||"").split("-").reverse().join("-");
 const chunk=<T,>(a:T[],n:number)=>{const o:T[][]=[];for(let i=0;i<a.length;i+=n)o.push(a.slice(i,i+n));return o};
-type It={desc:string;code:number;name:string;sys:string;glass:string;loc:string;W:number;H:number;qty:number;area:number;psf:number;unit:number;val:number;prof:string[];acc:string[];rem:string;spec:WinSpec};
+type It={pc:boolean;rt:number;desc:string;code:number;name:string;sys:string;glass:string;loc:string;W:number;H:number;qty:number;area:number;psf:number;unit:number;val:number;prof:string[];acc:string[];rem:string;spec:WinSpec};
 type Tk={k:"h"|"p"|"u";t:string;w:number};
 const wt=(s:string)=>Math.max(1,Math.ceil(s.length/112));
 
@@ -20,7 +20,7 @@ export default function QuotationDoc({q,t,S,P,calc}:{q:any;t:any;S:any;P:any[];c
   if(!l.pid||!(l.w>0&&l.h>0))return;
   const p=P.find((x:any)=>x.id===l.pid)||{},c=calc(l,q.dim),qty=l.qty||1,area=c.bill,unit=c.amt/qty;
   const lay=(l.lay as Lay)||defLay(l.name),glass=l.gl||(p.glass&&p.glass!=="-"?p.glass:"")||"";
-  items.push({desc:l.desc||"",code:items.length+1,name:l.name,sys:l.sys||p.series||"",glass,loc:l.loc||"",W:Math.round(l.w*f),H:Math.round(l.h*f),qty,area,unit,psf:area?unit/area:0,val:c.amt,
+  items.push({pc:l.unit==="pc",rt:l.rate,desc:l.desc||"",code:items.length+1,name:l.name,sys:l.sys||p.series||"",glass,loc:l.loc||"",W:Math.round(l.w*f),H:Math.round(l.h*f),qty,area,unit,psf:area?unit/area:0,val:c.amt,
    prof:TL(p.prof),acc:TL(p.acc),rem:l.rem||"",
    spec:{lay,W:Math.round(l.w*f),H:Math.round(l.h*f),panels:2,mesh:lay==="slider"?(l.mesh??defMesh(l.name)):false,bf:l.bf||0,hinge:l.hinge==="R"?"R":"L",toughened:/tough/i.test(glass)}});
  });
@@ -63,7 +63,7 @@ export default function QuotationDoc({q,t,S,P,calc}:{q:any;t:any;S:any;P:any[];c
    <td colSpan={2} className="rt"><table className="in"><colgroup><col style={{width:"46%"}}/><col style={{width:"38%"}}/><col style={{width:"16%"}}/></colgroup><tbody>
     <tr><td colSpan={3} className="hdr">Computed Values</td></tr>
     <tr><td>Sq.Ft. per window</td><td className="rr">{f3(x.area)}</td><td>Sq.Ft.</td></tr>
-    <tr><td>Value per Sq.Ft.</td><td className="rr">{f2(x.psf)}</td><td>INR</td></tr>
+    <tr><td>{x.pc?"Rate per window":"Value per Sq.Ft."}</td><td className="rr">{f2(x.pc?x.rt:x.psf)}</td><td>INR</td></tr>
     <tr><td>Unit Price</td><td className="rr">{f2(x.unit)}</td><td>INR</td></tr>
     <tr><td>Quantity</td><td className="rr">{x.qty}</td><td>Pcs</td></tr>
     <tr><td>Value</td><td className="rr">{f2(x.val)}</td><td>INR</td></tr></tbody></table>
