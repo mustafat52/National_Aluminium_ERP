@@ -75,16 +75,16 @@ export default function QuotationDoc({q,t,S,P,calc}:{q:any;t:any;S:any;P:any[];c
  const Totals=()=><>
   {extras.length>0&&<table className="tt"><colgroup><col style={{width:"46%"}}/><col style={{width:"8%"}}/><col style={{width:"9%"}}/><col style={{width:"16%"}}/><col style={{width:"21%"}}/></colgroup><tbody><tr><td className="hdr" colSpan={5}>Additional items</td></tr>{extras.map((e,i)=><tr key={i}><td>{e.d}{e.desc&&<div style={{fontSize:"7.8pt",color:"#444"}}>{e.desc}</div>}</td><td className="rr">{e.qty}</td><td>{e.u}</td><td className="rr">{f2(e.r)}</td><td className="rr">{f2(e.a)} INR</td></tr>)}</tbody></table>}
   <table className="tt"><tbody><tr><td className="hdr" colSpan={2}>Quote Total</td></tr>
-   <tr><td><b>No. of Components</b></td><td className="rr"><b>{comps} Pcs</b></td></tr>
-   <tr><td><b>Total Area</b></td><td className="rr"><b>{f2(area)} Sq.Ft.</b></td></tr>
+   {comps>0&&<tr><td><b>No. of Components</b></td><td className="rr"><b>{comps} Pcs</b></td></tr>}
+   {area>0&&<tr><td><b>Total Area</b></td><td className="rr"><b>{f2(area)} Sq.Ft.</b></td></tr>}
    <tr><td><b>Basic Value</b></td><td className="rr"><b>{f2(t.sub)}</b> INR</td></tr>
    {q.disc>0&&<tr><td>Less : discount ({q.disc}%)</td><td className="rr">− {f2(t.d)} INR</td></tr>}
    <tr><td><b>Sub Total</b></td><td className="rr"><b>{f2(t.taxable)}</b> INR</td></tr>
    <tr><td><b>Total Project Cost</b></td><td className="rr"><b>{f2(t.taxable)}</b> INR</td></tr>
    {q.gst&&<tr><td>Gst @{rate}%</td><td className="rr">{f2(t.gst)} INR</td></tr>}
    <tr><td><b>Grand Total</b></td><td className="rr"><b>{f2(t.total)}</b> INR</td></tr>
-   {q.gst?<><tr><td>Average Price per Sq.Ft. without GST</td><td className="rr">{f2(area?t.taxable/area:0)} INR</td></tr><tr><td>Average Price per Sq.Ft.</td><td className="rr">{f2(area?t.total/area:0)} INR</td></tr></>
-    :<tr><td>Average Price per Sq.Ft.</td><td className="rr">{f2(area?t.total/area:0)} INR</td></tr>}</tbody></table>
+   {area>0&&(q.gst?<><tr><td>Average Price per Sq.Ft. without GST</td><td className="rr">{f2(area?t.taxable/area:0)} INR</td></tr><tr><td>Average Price per Sq.Ft.</td><td className="rr">{f2(area?t.total/area:0)} INR</td></tr></>
+    :<tr><td>Average Price per Sq.Ft.</td><td className="rr">{f2(area?t.total/area:0)} INR</td></tr>)}</tbody></table>
   {sysRows.length>0&&<table className="tt sy"><tbody><tr><td className="hdr">System Name</td><td className="hdr">Quantity</td></tr>{sysRows.map(([n,c],i)=><tr key={i}><td>{n}</td><td className="rr">{c}</td></tr>)}</tbody></table>}</>;
 
  return<div className="doc qd"><style>{CSS}</style>
