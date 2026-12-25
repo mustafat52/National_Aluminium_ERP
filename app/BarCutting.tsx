@@ -4,7 +4,7 @@ import {D} from "./Costing";
 import {useCloud,useCloudDoc} from "./lib/useCloud";
 import {cutRecipes,cutPieces,CUT_MATCHES,Pc} from "./lib/cutrecipes";
 import CuttingReport from "./CuttingReport";
-type Row={h:number;w:number;q:number;n?:string};
+type Row={h:number;w:number;q:number;n?:string;g?:string};
 type Bin={len:number;cap:number;src:string;sid?:string;pcs:Pc[];rem:number};
 const OFF0:any[]=[];   // offcut stock starts empty: it is filled by "Confirm cut" after real cuts
 const inr=(n:number)=>"₹"+Math.round(n).toLocaleString("en-IN");

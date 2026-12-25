@@ -1,5 +1,5 @@
+import {STAGES as ST} from "./stages";
 import {sb} from "./supabase";
-const ST=["Confirmed","Measurement","Cutting","Fabrication","Glazing","QC","Ready","Dispatched","Delivered","Installed","Handed over"];
 const inr=(n:number)=>"₹"+Math.round(n||0).toLocaleString("en-IN");
 /** Records one action: who (signed-in owner) did what. Database when connected, browser storage in demo mode. */
 export async function logEvent(action:string,label:string,tbl="app"):Promise<void>{

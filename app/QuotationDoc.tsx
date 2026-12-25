@@ -6,7 +6,7 @@ const f3=(n:number)=>(n||0).toLocaleString("en-IN",{minimumFractionDigits:3,maxi
 const TL=(t:string)=>(t||"").split("\n").map(x=>x.trim()).filter(Boolean);
 const dmy=(d:string)=>(d||"").split("-").reverse().join("-");
 const chunk=<T,>(a:T[],n:number)=>{const o:T[][]=[];for(let i=0;i<a.length;i+=n)o.push(a.slice(i,i+n));return o};
-type It={pc:boolean;rt:number;desc:string;code:number;name:string;sys:string;glass:string;loc:string;W:number;H:number;qty:number;area:number;psf:number;unit:number;val:number;prof:string[];acc:string[];rem:string;spec:WinSpec};
+type It={img:string;pc:boolean;rt:number;desc:string;code:number;name:string;sys:string;glass:string;loc:string;W:number;H:number;qty:number;area:number;psf:number;unit:number;val:number;prof:string[];acc:string[];rem:string;spec:WinSpec};
 type Tk={k:"h"|"p"|"u";t:string;w:number};
 const wt=(s:string)=>Math.max(1,Math.ceil(s.length/112));
 
@@ -20,7 +20,7 @@ export default function QuotationDoc({q,t,S,P,calc}:{q:any;t:any;S:any;P:any[];c
   if(!l.pid||!(l.w>0&&l.h>0))return;
   const p=P.find((x:any)=>x.id===l.pid)||{},c=calc(l,q.dim),qty=l.qty||1,area=c.bill,unit=c.amt/qty;
   const lay=(l.lay as Lay)||defLay(l.name),glass=l.gl||(p.glass&&p.glass!=="-"?p.glass:"")||"";
-  items.push({pc:!!l.pw||l.unit==="pc",rt:c.win,desc:l.desc||"",code:items.length+1,name:l.name,sys:l.sys||p.series||"",glass,loc:l.loc||"",W:Math.round(l.w*f),H:Math.round(l.h*f),qty,area,unit,psf:area?unit/area:0,val:c.amt,
+  items.push({img:l.img||"",pc:!!l.pw||l.unit==="pc",rt:c.win,desc:l.desc||"",code:items.length+1,name:l.name,sys:l.sys||p.series||"",glass,loc:l.loc||"",W:Math.round(l.w*f),H:Math.round(l.h*f),qty,area,unit,psf:area?unit/area:0,val:c.amt,
    prof:TL(p.prof),acc:TL(p.acc),rem:l.rem||"",
    spec:{lay,W:Math.round(l.w*f),H:Math.round(l.h*f),panels:2,mesh:lay==="slider"?(l.mesh??defMesh(l.name)):false,bf:l.bf||0,hinge:l.hinge==="R"?"R":"L",toughened:/tough/i.test(glass)}});
  });
@@ -59,7 +59,7 @@ export default function QuotationDoc({q,t,S,P,calc}:{q:any;t:any;S:any;P:any[];c
   <tr><td className="lb">Code :</td><td>{x.code}</td><td className="lb">Size :</td><td>W = {f2(x.W)}; H = {f2(x.H)}</td></tr>
   <tr><td className="lb">Name :</td><td>{x.name}</td><td className="lb">Profile System :</td><td>{x.sys}</td></tr>
   <tr><td className="lb">Location :</td><td>{x.loc}</td><td className="lb">Glass :</td><td>{x.glass}</td></tr>
-  <tr><td colSpan={2} className="dr"><WinDraw spec={x.spec} id={"q"+x.code} strip max={330}/><div className="vf">View From Inside</div></td>
+  <tr><td colSpan={2} className="dr">{x.img?<img src={x.img} alt="" style={{maxWidth:"100%",maxHeight:"62mm",objectFit:"contain"}}/>:<><WinDraw spec={x.spec} id={"q"+x.code} strip max={330}/><div className="vf">View From Inside</div></>}<div className="rfo">This image is for reference purpose only.</div></td>
    <td colSpan={2} className="rt"><table className="in"><colgroup><col style={{width:"46%"}}/><col style={{width:"38%"}}/><col style={{width:"16%"}}/></colgroup><tbody>
     <tr><td colSpan={3} className="hdr">Computed Values</td></tr>
     <tr><td>Sq.Ft. per window</td><td className="rr">{f3(x.area)}</td><td>Sq.Ft.</td></tr>
@@ -89,7 +89,7 @@ export default function QuotationDoc({q,t,S,P,calc}:{q:any;t:any;S:any;P:any[];c
 
  return<div className="doc qd"><style>{CSS}</style>
   {pages.map((pg,i)=><section className="pg" key={i}><Head n={i+1}/><div className="bd">
-   {pg.k==="cover"&&<div className="cv"><p><b>To</b></p><p><b>{q.name}</b>{q.addr&&<><br/>{q.addr}</>}</p><div style={{height:"22mm"}}/>
+   {pg.k==="cover"&&<div className="cv"><p><b>To</b></p><p><b>{q.name}</b>{(q.addr||q.site)&&<><br/>{q.addr||q.site}</>}</p><div style={{height:"22mm"}}/>
      <p>Dear Customer,</p>{String(S.cover||"").split(/\n\s*\n/).map((para:string,j:number)=><p key={j} style={{whiteSpace:"pre-line"}}>{para}</p>)}
      <p style={{marginTop:"10mm"}}>For <b>{S.name}</b>,</p>{S.sign?<img src={S.sign} alt="" style={{height:"16mm",display:"block",margin:"3mm 0"}}/>:<div style={{height:"22mm"}}/>}<p>Authorized Signatory</p></div>}
    {pg.k==="win"&&<>{pg.its.map(x=><Block key={x.code} x={x}/>)}{pg.tot&&<Totals/>}</>}
@@ -117,6 +117,7 @@ const CSS=`
 .qd .rr{text-align:right}
 .qd .dr{text-align:center;vertical-align:middle;padding:2mm}
 .qd .vf{font-size:8.5pt;margin-top:1mm}
+.qd .rfo{font-size:7pt;font-style:italic;color:#555;margin-top:.8mm}
 .qd .rt{padding:0;vertical-align:top}
 .qd table.in td{border:0;border-bottom:1px solid #888;border-right:1px solid #888;padding:.6mm 1.8mm}
 .qd table.in td:last-child{border-right:0}

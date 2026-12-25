@@ -12,8 +12,8 @@ const sum=(a:any[],f:(x:any)=>number)=>a.reduce((s,x)=>s+f(x),0);
 const norm=(s:string)=>(s||"").trim().toLowerCase();
 const paid=(o:any)=>sum(o.pay||[],(p:any)=>p.amt);
 const ck=(o:any)=>((o.phone||"").replace(/\D/g,"").slice(-10))||norm(o.name);
-const IS=["Waiting","Cutting","Fabrication","Glazing","QC","Ready","Dispatched","Installed"];
-const ISC=["#b8c2c7","#5b8fb9","#3f7cac","#2a9d8f","#e9a23b","#6aa84f","#2f7d32","#1b5e20"];
+const IS=["Waiting","Cutting / Fabrication","Glazing","QC","Ready","Dispatched","Installed"];
+const ISC=["#b8c2c7","#4a86b5","#2a9d8f","#e9a23b","#6aa84f","#2f7d32","#1b5e20"];
 const ist=(o:any):number[]=>(o.lines||[]).map((_:any,i:number)=>(o.ist||[])[i]||0);
 const MN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 
@@ -43,14 +43,14 @@ export default function Dashboard({O,Q,Qc,E,S,tot,go,newEstimate,dateOf}:any){
  const sent=Q.filter((q:any)=>q.status==="Sent"),sentVal=sum(sent,(q:any)=>tot(q).total);
  const wonM=O.filter((o:any)=>(dateOf(o)||"").startsWith(month));
  // ---------- factory
- const jobs=O.map((o:any)=>({o,s:ist(o)})).filter((j:any)=>j.s.length===0||j.s.some((v:number)=>v<7));
+ const jobs=O.map((o:any)=>({o,s:ist(o)})).filter((j:any)=>j.s.length===0||j.s.some((v:number)=>v<6));
  const items=jobs.flatMap((j:any)=>j.s),cnt=IS.map((_,i)=>items.filter((v:number)=>v===i).length),totItems=Math.max(1,sum(cnt,(n:number)=>n));
- const waiting=cnt[0],ready=cnt[5];
+ const waiting=cnt[0],ready=cnt[4];
  // ---------- needs attention (most serious first)
  const A:{t:"r"|"a"|"i";h:string;d:string;go:string;b:string}[]=[];
  const od=bills.filter((b:any)=>b.over>0);if(od.length)A.push({t:"r",h:inr(overdueIn)+" overdue from "+new Set(od.map((b:any)=>ck(b.o))).size+" customer"+(new Set(od.map((b:any)=>ck(b.o))).size>1?"s":""),d:"Oldest: "+od.sort((a:any,b:any)=>b.over-a.over)[0].o.name+", "+od[0].over+" days late",go:"rem",b:"Remind"});
  const ov=vb.filter((b:any)=>b.over>0);if(ov.length)A.push({t:"r",h:inr(overdueOut)+" overdue to "+new Set(ov.map((b:any)=>norm(b.x.vendor))).size+" vendor"+(new Set(ov.map((b:any)=>norm(b.x.vendor))).size>1?"s":""),d:"Pay to keep credit with suppliers",go:"ven",b:"Pay"});
- const rdy=O.filter((o:any)=>{const s=ist(o);return s.length&&s.every((v:number)=>v>=5)&&s.some((v:number)=>v<7)});
+ const rdy=O.filter((o:any)=>{const s=ist(o);return s.length&&s.every((v:number)=>v>=4)&&s.some((v:number)=>v<6)});
  const rdyBal=rdy.filter((o:any)=>o.total-paid(o)>0.5);
  if(rdyBal.length)A.push({t:"r",h:rdyBal.length+" ready job"+(rdyBal.length>1?"s":"")+" with balance unpaid",d:"Collect "+inr(sum(rdyBal,(o:any)=>o.total-paid(o)))+" before delivery",go:"col",b:"Collect"});
  if(rdy.length)A.push({t:"a",h:rdy.length+" job"+(rdy.length>1?"s":"")+" ready for dispatch",d:rdy.slice(0,3).map((o:any)=>o.name).join(", "),go:"ord",b:"Open"});
@@ -100,7 +100,7 @@ export default function Dashboard({O,Q,Qc,E,S,tot,go,newEstimate,dateOf}:any){
    <div className="fb">{cnt.map((n,i)=>n>0&&<div key={i} style={{width:n*100/totItems+"%",background:ISC[i]}} title={IS[i]+": "+n}>{n}</div>)}</div>
    <div className="fl">{IS.map((s,i)=><span key={s}><u style={{background:ISC[i]}}/>{s} <b>{cnt[i]}</b></span>)}</div>
    <table className="ft"><thead><tr><th>Job</th><th>Customer</th><th>Items</th><th>Progress</th><th style={{textAlign:"right"}}>Balance</th></tr></thead><tbody>
-    {jobs.slice(0,8).map((j:any)=>{const m=j.s.length?Math.min(...j.s):0,pc=j.s.length?Math.round(sum(j.s,(v:number)=>v)*100/(7*j.s.length)):0,bal=j.o.total-paid(j.o);return<tr key={j.o.id}><td><b>{j.o.no}</b></td><td>{j.o.name}</td><td>{j.s.length}</td><td><span className="pr"><i style={{width:pc+"%"}}/></span> {pc}% · {IS[m]}</td><td style={{textAlign:"right",color:bal>0.5?"#c0392b":undefined}}>{inr(bal)}</td></tr>})}</tbody></table>
+    {jobs.slice(0,8).map((j:any)=>{const m=j.s.length?Math.min(...j.s):0,pc=j.s.length?Math.round(sum(j.s,(v:number)=>v)*100/(6*j.s.length)):0,bal=j.o.total-paid(j.o);return<tr key={j.o.id}><td><b>{j.o.no}</b></td><td>{j.o.name}</td><td>{j.s.length}</td><td><span className="pr"><i style={{width:pc+"%"}}/></span> {pc}% · {IS[m]}</td><td style={{textAlign:"right",color:bal>0.5?"#c0392b":undefined}}>{inr(bal)}</td></tr>})}</tbody></table>
    {jobs.length>8&&<div className="spec" style={{marginTop:6}}>+ {jobs.length-8} more jobs on the production board</div>}</>}</div>
 
   <div className="r2b">

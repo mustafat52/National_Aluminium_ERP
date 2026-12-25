@@ -1,8 +1,8 @@
 "use client";
 import {useState} from "react";
+import {IS as IT} from "./lib/stages";
 /** Orders & payments: a plain list of orders, and one plain page per order. */
 const inr=(n:number)=>"₹"+Math.round(n).toLocaleString("en-IN");
-const IT=["Pending","Cutting","Fabrication","Glazing","QC","Ready","Dispatched","Installed"];
 const paidOf=(o:any)=>(o.pay||[]).reduce((s:number,p:any)=>s+p.amt,0);
 const CSS=`.pl td.r,.pl th.r{text-align:right}.pl.kv td{padding:6px 10px;border-bottom:1px solid #e3e9ec}.pl.kv{max-width:420px}.kvr{max-width:420px}.kvr div{display:flex;justify-content:space-between;padding:7px 4px;border-bottom:1px solid #e3e9ec;font-size:14px}.kvr b{font-weight:600}.kvr .bal{border-bottom:0;font-size:16px}.kvr .bal b{font-weight:700;color:#13222a}`;
 
@@ -35,10 +35,10 @@ export default function Orders({O,setO,S,STAGES,qOf,sel,onSel,open,setOpen,onPay
     <div style={{fontSize:17,padding:"10px 12px",background:"#f1f5f6",borderRadius:6}}>{STAGES[st]} &nbsp;→&nbsp; <b>{STAGES[cf]}</b></div>
     {skip>1&&<div style={{marginTop:10,background:"#fff4e5",border:"1px solid #e8a33d",padding:"8px 10px",borderRadius:4}}><b>This skips {skip-1} stage{skip>2?"s":""}</b> ({STAGES.slice(st+1,cf).join(", ")}). Only continue if that work is already done.</div>}
     {skip<0&&<div style={{marginTop:10,background:"#fff4e5",border:"1px solid #e8a33d",padding:"8px 10px",borderRadius:4}}><b>This moves the order back</b> to an earlier stage.</div>}
-    {cf>=7&&bal>0.5&&<div style={{marginTop:10,background:"#fdecea",border:"1px solid #e08a82",color:"#a32517",padding:"8px 10px",borderRadius:4}}><b>{inr(bal)} is still unpaid</b> on this order.</div>}
+    {cf>=6&&bal>0.5&&<div style={{marginTop:10,background:"#fdecea",border:"1px solid #e08a82",color:"#a32517",padding:"8px 10px",borderRadius:4}}><b>{inr(bal)} is still unpaid</b> on this order.</div>}
     <div className="row" style={{marginTop:16}}><button className="btn" autoFocus onClick={()=>{upd({stage:cf});setCf(null)}}>Yes, move to {STAGES[cf]}</button><button className="btn g" onClick={()=>setCf(null)}>Cancel</button></div></div></div>})()}</>}
 
- const ql=q.trim().toLowerCase(),isDone=(x:any)=>(x.stage||0)>=10&&x.total-paidOf(x)<=0.5;
+ const ql=q.trim().toLowerCase(),isDone=(x:any)=>(x.stage||0)>=9&&x.total-paidOf(x)<=0.5;
  const list=[...O].reverse().filter((x:any)=>(showDone||!isDone(x))&&(!ql||[x.no,qOf(x),x.name,x.phone,x.site].join(" ").toLowerCase().includes(ql)));
  return<><style>{CSS}</style><div className="row"><h1 style={{margin:0}}>Orders &amp; payments</h1><div className="sp"/><input style={{maxWidth:260}} placeholder="Search order, customer, phone…" value={q} onChange={e=>setQ(e.target.value)}/></div>
   {!O.length&&<div className="card">Accept a quotation, then use “Start work” to create the order.</div>}

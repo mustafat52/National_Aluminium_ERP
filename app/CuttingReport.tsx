@@ -3,7 +3,7 @@ import WinDraw from "./WindowDrawing";
 import {CutRecipe,fabRows} from "./lib/cutrecipes";
 import {WinSpec} from "./lib/winlayout";
 const f2=(n:number,d=3)=>(n||0).toLocaleString("en-IN",{minimumFractionDigits:d,maximumFractionDigits:d});
-type W={h:number;w:number;q:number;n?:string};
+type W={h:number;w:number;q:number;n?:string;g?:string};
 
 /** Production (cutting) report: one A4 page per window with its technical details, drawing, every piece to cut and the glazing. */
 export default function CuttingReport({rec,rows,project,code,date,S,prod}:{rec:CutRecipe;rows:W[];project:string;code:string;date:string;S:any;prod?:any}){
@@ -13,7 +13,7 @@ export default function CuttingReport({rec,rows,project,code,date,S,prod}:{rec:C
  return<div className="doc qd cr"><style>{CSS}</style>
  {N===0&&<p className="spec" style={{textAlign:"center"}}>Enter at least one window with height, width and quantity.</p>}
  {list.map((x,k)=>{
-  const f=fabRows(rec,x),bad=f.prof.some(pp=>pp.rows.some(r=>r.len<=0))||f.glaze.some(g=>g.w<=0||g.h<=0),glass=f.glaze.filter(g=>!/mesh/i.test(g.desc)),mesh=f.glaze.filter(g=>/mesh/i.test(g.desc));
+  const f=fabRows(rec,x);if(x.g)f.glaze=f.glaze.map(g=>/mesh/i.test(g.desc)?g:{...g,desc:x.g as string});const bad=f.prof.some(pp=>pp.rows.some(r=>r.len<=0))||f.glaze.some(g=>g.w<=0||g.h<=0),glass=f.glaze.filter(g=>!/mesh/i.test(g.desc)),mesh=f.glaze.filter(g=>/mesh/i.test(g.desc));
   const sqm=x.w*x.h/1e6,spec:WinSpec={lay:"slider",W:x.w,H:x.h,panels:2,mesh:mesh.length>0,bf:0,hinge:"L",toughened:false};
   const pos=(a:typeof glass)=>a.length?"("+a.map(g=>g.pos).join(",")+") ":"";
   const T:[string,string][]=[["Design Ref",x.n||"W"+(x.i+1)],["Dimension","W = "+f2(x.w,2)+"; H = "+f2(x.h,2)],["Quantity",String(x.q)],
