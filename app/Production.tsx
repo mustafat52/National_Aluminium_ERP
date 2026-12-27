@@ -5,23 +5,23 @@ import {CUT_MATCHES} from "./lib/cutrecipes";
 
 const CG=(a:number[])=><colgroup>{a.map((w,i)=><col key={i} style={{width:w+"%"}}/>)}</colgroup>;
 export default function Production({O,setO,S,go,P,qOf,sel,onSel}:any){
- const[jc,setJc]=useState<any>(null),[js,setJs]=useState("all"),[fs,setFs]=useState("all"),[done,setDone]=useState(false),[cf,setCf]=useState<any>(null);
+ const[jc,setJc]=useState<any>(null),[js,setJs]=useState("all"),[fs,setFs]=useState("all"),[done,setDone]=useState(false),[cf,setCf]=useState<any>(null),[oc,setOc]=useState(true);
  const ist=(o:any)=>(o.lines||[]).map((_:any,j:number)=>(o.ist||[])[j]||0);
  const items=O.flatMap((o:any)=>(o.lines||[]).map((l:any,i:number)=>({o,l,i,s:ist(o)[i]})));
  const setStage=(o:any,i:number,v:number)=>setO(O.map((x:any)=>{if(x.id!==o.id)return x;const a=ist(x);a[i]=Math.max(0,Math.min(ITEM_LAST,v));return{...x,ist:a,stage:MAP[Math.min(...a)]}}));
  const rc=(l:any)=>(P||[]).find((p:any)=>p.id===l.pid)?.recipe;
- const cut=(o:any)=>{const f=o.dim==="mm"?1:25.4,L=(o.lines||[]).filter((l:any)=>CUT_MATCHES.includes(rc(l)));if(!L.length){alert("No items in this order have a cutting recipe yet.");return}
+ const cut=(o:any,only?:number[])=>{const f=o.dim==="mm"?1:25.4,L=(o.lines||[]).filter((l:any,j:number)=>CUT_MATCHES.includes(rc(l))&&(!only||only.includes(j)));if(!L.length){alert("No items in this order have a cutting recipe yet.");return}
   const m=rc(L[0]),L2=L.filter((l:any)=>rc(l)===m);if(L2.length<L.length)alert("This order has items with different cutting recipes. Only the first group is opened; open Bar cutting again for the others.");
   localStorage.setItem("ng2_cutjob",JSON.stringify({recipe:m,job:{project:[o.name,o.site].filter(Boolean).join(" – "),code:o.no||""},rows:L2.map((l:any)=>({h:Math.round(l.h*f),w:Math.round(l.w*f),q:l.qty,n:l.loc||"",g:(()=>{const gg=l.gl||(P||[]).find((p:any)=>p.id===l.pid)?.glass||"";return gg&&gg!=="-"?gg:""})()}))}));go("bar")};
  if(jc){const o=O.find((x:any)=>x.id===jc.id)||jc,f=o.dim==="mm"?1/25.4:1,box=<td>☐</td>;
   return<><div className="row noprint"><button className="btn g" onClick={()=>setJc(null)}>← Back</button><button className="btn" onClick={()=>window.print()}>Print job card</button></div>
   <div className="doc qd"><div className="top"><div className="co"><div className="logo"/><div><h2>Job card</h2><div className="spec">{S.name}</div></div></div><div className="meta"><div className="qt" style={{fontSize:26}}>{o.no}</div><table><tbody><tr><td>Customer</td><td><b>{o.name}</b></td></tr><tr><td>Site</td><td>{o.site||"-"}</td></tr><tr><td>Phone</td><td>{o.phone||"-"}</td></tr></tbody></table></div></div><div className="rule"/>
-  <table className="it" style={{marginTop:20}}>{CG([4,30,11,11,6,7,7,7,7,10])}<thead><tr>{["#","Item & specification","Size (in)","Size (mm)","Qty","Cut","Fab","Glaze","QC","Pack"].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>
-  {(o.lines||[]).map((l:any,i:number)=><tr key={i}><td>{i+1}</td><td><b>{l.name}</b><div className="spec">{l.spec}{l.add.length?" · + "+l.add.join(", "):""}</div></td><td>{Math.round(l.w*f*10)/10} × {Math.round(l.h*f*10)/10}</td><td>{Math.round(l.w*f*25.4)} × {Math.round(l.h*f*25.4)}</td><td>{l.qty}</td>{[1,2,3,4,5].map(n=>{const s=(o.ist||[])[i]||0;return<td key={n} style={{fontWeight:700,fontSize:15,color:s>n?"#1e7a38":s===n?"#b9793a":undefined}}>{s>n?"✓":s===n?"◔":"☐"}</td>})}</tr>)}</tbody></table>
+  <table className="it" style={{marginTop:20}}>{CG([4,34,11,11,6,9,8,8,9])}<thead><tr>{["#","Item & specification","Size (in)","Size (mm)","Qty","Cut / Fab","Glaze","QC","Ready"].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>
+  {(o.lines||[]).map((l:any,i:number)=><tr key={i}><td>{i+1}</td><td><b>{l.name}</b><div className="spec">{l.spec}{l.add.length?" · + "+l.add.join(", "):""}</div></td><td>{Math.round(l.w*f*10)/10} × {Math.round(l.h*f*10)/10}</td><td>{Math.round(l.w*f*25.4)} × {Math.round(l.h*f*25.4)}</td><td>{l.qty}</td>{[1,2,3,4].map(n=>{const s=(o.ist||[])[i]||0;return<td key={n} style={{fontWeight:700,fontSize:15,color:s>n?"#1e7a38":s===n?"#b9793a":undefined}}>{s>n?"✓":s===n?"◔":"☐"}</td>})}</tr>)}</tbody></table>
   <p className="spec" style={{marginTop:10}}>☐ not started &nbsp; ◔ in progress &nbsp; ✓ done — these update automatically from the Production board.</p>
   <div className="tb"><div><small>Production notes</small><div style={{height:70,borderBottom:"1px solid #c3cfd4"}}/></div><div className="bank"><small>Delivery &amp; installation</small>Address: {o.addr||o.site||"-"}<br/>Target date: ____________</div></div>
   <div className="sig"><div><span/>Production supervisor</div><div><span/>Quality check</div></div></div></>}
- const ask=(o:any,i:number,to:number)=>{const from=ist(o)[i];if(to!==from)setCf({o,i,from,to})};
+ const ask=(o:any,i:number,to:number)=>{const from=ist(o)[i];if(to!==from){setOc(true);setCf({o,i,from,to})}};
  const jobs=O.filter((o:any)=>(js==="all"||o.id===js)&&(done||!(o.lines||[]).length||ist(o).some((v:number)=>v<ITEM_LAST)));
  const rows=(o:any)=>(o.lines||[]).map((l:any,i:number)=>({l,i,s:ist(o)[i]})).filter((x:any)=>fs==="all"||x.s===+fs);
  const shown=jobs.filter((o:any)=>fs==="all"||rows(o).length);
@@ -45,7 +45,7 @@ export default function Production({O,setO,S,go,P,qOf,sel,onSel}:any){
      <td><button className="btn s" disabled={x.s>=ITEM_LAST} onClick={()=>ask(o,x.i,x.s+1)}>{x.s>=ITEM_LAST?"Done":"→ "+IS[x.s+1]}</button></td></tr>))]})}
    </tbody></table></div>
    {!shown.length&&<p className="spec">Nothing to show with these filters.</p>}</div>}
-  {cf&&(()=>{const l=(cf.o.lines||[])[cf.i]||{},bal=cf.o.total-(cf.o.pay||[]).reduce((a:number,p:any)=>a+p.amt,0),skip=cf.to-cf.from;
+  {cf&&(()=>{const l=(cf.o.lines||[])[cf.i]||{},toCut=cf.to===1&&cf.from!==1,idxs:number[]=toCut?(cf.o.lines||[]).map((_:any,j:number)=>j).filter((j:number)=>(j===cf.i||ist(cf.o)[j]===1)&&CUT_MATCHES.includes(rc((cf.o.lines||[])[j]))):[],bal=cf.o.total-(cf.o.pay||[]).reduce((a:number,p:any)=>a+p.amt,0),skip=cf.to-cf.from;
    return<div className="ov" onClick={()=>setCf(null)}><div className="modal" style={{width:470}} onClick={e=>e.stopPropagation()}>
     <h3>Move this item to {IS[cf.to]}?</h3>
     <p style={{margin:"4px 0"}}><b>{cf.o.no} · {cf.o.name}</b></p>
@@ -53,6 +53,8 @@ export default function Production({O,setO,S,go,P,qOf,sel,onSel}:any){
     <div style={{fontSize:17,padding:"10px 12px",background:"#f1f5f6",borderRadius:6}}>{IS[cf.from]} &nbsp;→&nbsp; <b>{IS[cf.to]}</b></div>
     {skip>1&&<div style={{marginTop:10,background:"#fff4e5",border:"1px solid #e8a33d",padding:"8px 10px",borderRadius:4}}><b>This skips {skip-1} stage{skip>2?"s":""}</b> ({IS.slice(cf.from+1,cf.to).join(", ")}). Only continue if that work is already done.</div>}
     {skip<0&&<div style={{marginTop:10,background:"#fff4e5",border:"1px solid #e8a33d",padding:"8px 10px",borderRadius:4}}><b>This moves the item back</b> to an earlier stage.</div>}
+    {toCut&&idxs.length>0&&<label style={{display:"block",marginTop:12,background:"#eef6f7",border:"1px solid #bcd9dd",borderRadius:4,padding:"8px 10px"}}><input type="checkbox" checked={oc} onChange={e=>setOc(e.target.checked)}/> <b>Open Bar cutting</b> with the sizes of this order's {idxs.length} item{idxs.length>1?"s":""} in cutting</label>}
+    {toCut&&idxs.length===0&&<div className="spec" style={{marginTop:10}}>These items have no cutting recipe yet, so Bar cutting cannot be filled in automatically.</div>}
     {cf.to>=5&&bal>0.5&&<div style={{marginTop:10,background:"#fdecea",border:"1px solid #e08a82",color:"#a32517",padding:"8px 10px",borderRadius:4}}><b>{"₹"+Math.round(bal).toLocaleString("en-IN")} is still unpaid</b> on this order.</div>}
-    <div className="row" style={{marginTop:16}}><button className="btn" autoFocus onClick={()=>{setStage(cf.o,cf.i,cf.to);setCf(null)}}>Yes, move to {IS[cf.to]}</button><button className="btn g" onClick={()=>setCf(null)}>Cancel</button></div></div></div>})()}</>;
+    <div className="row" style={{marginTop:16}}><button className="btn" autoFocus onClick={()=>{setStage(cf.o,cf.i,cf.to);if(toCut&&oc&&idxs.length)cut(cf.o,idxs);setCf(null)}}>Yes, move to {IS[cf.to]}</button><button className="btn g" onClick={()=>setCf(null)}>Cancel</button></div></div></div>})()}</>;
 }
