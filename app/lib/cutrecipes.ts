@@ -48,3 +48,6 @@ export function fabRows(rec:CutRecipe,x:{h:number;w:number;q:number}){
  (rec.glaze||[]).forEach(g=>{for(let i=0;i<g.count;i++)glaze.push({desc:g.name,code:g.code,w:Math.round(evalExpr(g.w,v)),h:Math.round(evalExpr(g.h,v)),qty:x.q,pos:++n})});
  return{prof,glaze};
 }
+
+/** The cutting recipe a product uses: its own "cutting recipe" setting, else the older recipe code if that is one we can cut. */
+export const cutCodeOf=(p:any):string=>!p?"":CUT_MATCHES.includes(p.cutrec||"")?p.cutrec:CUT_MATCHES.includes(p.recipe||"")?p.recipe:"";

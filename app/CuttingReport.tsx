@@ -3,21 +3,32 @@ import WinDraw from "./WindowDrawing";
 import {CutRecipe,fabRows} from "./lib/cutrecipes";
 import {WinSpec} from "./lib/winlayout";
 const f2=(n:number,d=3)=>(n||0).toLocaleString("en-IN",{minimumFractionDigits:d,maximumFractionDigits:d});
-type W={h:number;w:number;q:number;n?:string;g?:string};
+type W={h:number;w:number;q:number;n?:string;g?:string;rec?:CutRecipe;nm?:string;rem?:string;add?:string[];spec?:WinSpec;prod?:any};
 
 /** Production (cutting) report: one A4 page per window with its technical details, drawing, every piece to cut and the glazing. */
-export default function CuttingReport({rec,rows,project,code,date,S,prod}:{rec:CutRecipe;rows:W[];project:string;code:string;date:string;S:any;prod?:any}){
+export default function CuttingReport({rec,rows,project,code,date,S,prod}:{rec?:CutRecipe;rows:W[];project:string;code:string;date:string;S:any;prod?:any}){
  const list=rows.map((x,i)=>({...x,i})).filter(x=>x.h>0&&x.w>0&&x.q>0);
  const N=list.length;
  const dmy=(d:string)=>{const a=(d||"").split("-");return a.length===3?a[2]+"/"+a[1]+"/"+a[0]:d};
  return<div className="doc qd cr"><style>{CSS}</style>
  {N===0&&<p className="spec" style={{textAlign:"center"}}>Enter at least one window with height, width and quantity.</p>}
  {list.map((x,k)=>{
-  const f=fabRows(rec,x);if(x.g)f.glaze=f.glaze.map(g=>/mesh/i.test(g.desc)?g:{...g,desc:x.g as string});const bad=f.prof.some(pp=>pp.rows.some(r=>r.len<=0))||f.glaze.some(g=>g.w<=0||g.h<=0),glass=f.glaze.filter(g=>!/mesh/i.test(g.desc)),mesh=f.glaze.filter(g=>/mesh/i.test(g.desc));
-  const sqm=x.w*x.h/1e6,spec:WinSpec={lay:"slider",W:x.w,H:x.h,panels:2,mesh:mesh.length>0,bf:0,hinge:"L",toughened:false};
+  const R=x.rec||rec;const pr=x.prod||prod;
+  if(!R){const sqm0=x.w*x.h/1e6,sp:WinSpec=x.spec||{lay:"fixed",W:x.w,H:x.h,panels:2,mesh:false,bf:0,hinge:"L",toughened:false};
+   const T0:[string,string][]=[["Design Ref",x.n||"W"+(x.i+1)],["Product",x.nm||"-"],["Dimension","W = "+f2(x.w,2)+"; H = "+f2(x.h,2)],["Quantity",String(x.q)],...(x.g?[["Glass",x.g] as [string,string]]:[]),...(x.add&&x.add.length?[["Add-ons",x.add.join(", ")] as [string,string]]:[]),...(x.rem?[["Remarks",x.rem] as [string,string]]:[]),["Area",f2(sqm0)+" Sqmt / "+f2(sqm0*10.7639)+" Sqft"]];
+   return<section className="pg" key={k}>
+    <div className="cr_rh"><div className="cr_rt1">Production Sheet</div><div className="cr_rd">Date : {dmy(date)}</div></div><div className="cr_rl"/>
+    <div className="cr_rp"><b>Project : {project||"-"}</b><b>Project Code : {code||"-"}</b></div>
+    <div className="cr_rtop"><div className="cr_rn">{k+1}.</div><table className="cr_tech"><tbody>{T0.map(([a,b],i)=><tr key={i}><td className="cr_lb">{a}</td><td>{b}</td></tr>)}</tbody></table>
+     <div className="cr_rdw"><WinDraw spec={sp} id={"cr"+k} strip max={250}/><div className="cr_vf">View from Inside</div></div></div>
+    <div style={{border:"1px solid #e0a43a",background:"#fff7e6",padding:"3mm 4mm",marginBottom:"4mm",fontSize:"9.5pt"}}><b>No cutting recipe is set for this product</b>, so the profile cut list is not printed. Cut from the overall size above and write the pieces in the table below.</div>
+    <table className="cr_fab"><colgroup><col style={{width:"30%"}}/><col style={{width:"16%"}}/><col style={{width:"18%"}}/><col style={{width:"12%"}}/><col style={{width:"10%"}}/><col style={{width:"14%"}}/></colgroup><thead><tr className="cr_hb"><th>Profile / Part</th><th>Item Code</th><th>Length (mm)</th><th>Angle</th><th>Qty</th><th>Done</th></tr></thead><tbody>{Array.from({length:10}).map((_,r)=><tr key={r}>{[0,1,2,3,4,5].map(c=><td key={c} style={{height:"8mm"}}>&nbsp;</td>)}</tr>)}</tbody></table>
+    <div className="cr_rf"><span>{S?.name||""}</span><span className="cr_pn">Page {k+1} of {N}</span><span/></div></section>}
+  const f=fabRows(R,x);if(x.g)f.glaze=f.glaze.map(g=>/mesh/i.test(g.desc)?g:{...g,desc:x.g as string});const bad=f.prof.some(pp=>pp.rows.some(r=>r.len<=0))||f.glaze.some(g=>g.w<=0||g.h<=0),glass=f.glaze.filter(g=>!/mesh/i.test(g.desc)),mesh=f.glaze.filter(g=>/mesh/i.test(g.desc));
+  const sqm=x.w*x.h/1e6,spec:WinSpec=x.spec||{lay:"slider",W:x.w,H:x.h,panels:2,mesh:mesh.length>0,bf:0,hinge:"L",toughened:false};
   const pos=(a:typeof glass)=>a.length?"("+a.map(g=>g.pos).join(",")+") ":"";
   const T:[string,string][]=[["Design Ref",x.n||"W"+(x.i+1)],["Dimension","W = "+f2(x.w,2)+"; H = "+f2(x.h,2)],["Quantity",String(x.q)],
-   ...(prod?.series?[["Series",prod.series] as [string,string]]:[]),...(prod?.finish&&prod.finish!=="-"?[["Profile Finish",prod.finish] as [string,string]]:[]),
+   ...(pr?.series?[["Series",pr.series] as [string,string]]:[]),...(pr?.finish&&pr.finish!=="-"?[["Profile Finish",pr.finish] as [string,string]]:[]),
    ...(glass.length?[["Glass",pos(glass)+glass[0].desc] as [string,string]]:[]),...(mesh.length?[["Mesh",pos(mesh)+mesh[0].desc] as [string,string]]:[]),
    ["Area",f2(sqm)+" Sqmt / "+f2(sqm*10.7639)+" Sqft"]];
   return<section className="pg" key={k}>

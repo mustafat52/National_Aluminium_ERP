@@ -16,6 +16,7 @@ import Orders from "./Orders";
 import Vendors from "./Vendors";
 import Dashboard from "./Dashboard";
 import Reminders from "./Reminders";
+import {cutRecipes,cutCodeOf} from "./lib/cutrecipes";
 import {STAGES,migrateOrder} from "./lib/stages";
 import WinDraw from "./WindowDrawing";
 import {defLay,defMesh,LAYOUTS,Lay,WinSpec} from "./lib/winlayout";
@@ -28,7 +29,7 @@ import {Customers,Expenses,Reports,Settings,ActivityLog,Alerts,RecentActivity,DE
 const need=(n:string,c:any):any=>c||(()=><div className="card" style={{borderLeft:"4px solid #c0392b"}}><b>Missing file or export: {n}</b><div className="spec">The file for “{n}” (app/{n}.tsx) is missing, empty, or has no default export. Copy it again from the latest delivery, save, then stop and restart the dev server.</div></div>);
 const Costing=need("Costing",CostingX),BarCutting=need("BarCutting",BarCuttingX),Production=need("Production",ProductionX),RateSheet=need("RateSheet",RateSheetX),CostModels=need("CostModels",CostModelsX),Recipes=need("Recipes",RecipesX),SiteVisit=need("SiteVisit",SiteVisitX),JobPicker=need("JobPicker",JobPickerX);
 type Unit="sqft"|"rft"|"pc";
-type P={id:string;name:string;cat:string;series:string;glass:string;finish:string;unit:Unit;rate:number;minArea:number;desc:string;recipe?:string;lay?:string;prof?:string;acc?:string};
+type P={id:string;name:string;cat:string;series:string;glass:string;finish:string;unit:Unit;rate:number;minArea:number;desc:string;recipe?:string;cutrec?:string;lay?:string;prof?:string;acc?:string};
 type L={pid:string;name:string;spec:string;unit:Unit;minArea:number;rate:number;ov:boolean;w:number;h:number;qty:number;add:string[];custom?:boolean;uom?:string;mv?:string;img?:string;pw?:boolean;cp?:boolean;desc?:string;lay?:string;mesh?:boolean;bf?:number;hinge?:string;loc?:string;gl?:string;sys?:string;rem?:string};
 type Q={enq?:string;id:string;no:string;date:string;name:string;phone:string;email:string;addr:string;site:string;dim:"in"|"mm";lines:L[];disc:number;valid:number;status:string;ver:number;subject?:string;terms?:string[];note?:string;gst?:boolean;gstRate?:number;gstType?:string};
 type En={id:string;name:string;phone:string;src:string;req:string;status:string;date:string};
@@ -199,6 +200,7 @@ const SIDE_HEAD:Record<string,string>={enq:"Sell",col:"Money",work:"Factory",adm
  <Fld l="Rate (₹)"><input type="number" value={ed.rate} onChange={x=>setEd({...ed,rate:+x.target.value})}/></Fld>
  <Fld l="Min area (sq ft)"><input type="number" value={ed.minArea} onChange={x=>setEd({...ed,minArea:+x.target.value})}/></Fld></div>
  <Fld l="Description"><textarea rows={2} value={ed.desc} onChange={x=>setEd({...ed,desc:x.target.value})}/></Fld>
+ <div className="f" style={{marginTop:10}}><Fld l="Cutting recipe (for the cut list and report)"><select value={cutCodeOf(ed)} onChange={x=>setEd({...ed,cutrec:x.target.value})}><option value="">None: no cut list for this product</option>{cutRecipes(RC).map(r=><option key={r.id} value={r.match}>{r.name}</option>)}</select><div className="spec" style={{marginTop:4}}>Products that use the same profiles can share one recipe.</div></Fld></div>
  <div className="f" style={{marginTop:10}}><Fld l="Window layout (for drawings)"><select value={ed.lay||""} onChange={x=>setEd({...ed,lay:x.target.value})}><option value="">Automatic from the name</option>{LAYOUTS.map(a=><option key={a.id} value={a.id}>{a.label}</option>)}</select></Fld></div>
  <div className="f" style={{marginTop:10}}><Fld l="Profile list on quotation (one per line, e.g. Track : 3 Track Horizontal 116Mm X 45Mm)"><textarea rows={5} value={ed.prof||""} onChange={x=>setEd({...ed,prof:x.target.value})}/></Fld>
  <Fld l="Accessories on quotation (one per line, e.g. Handle color : BLACK)"><textarea rows={5} value={ed.acc||""} onChange={x=>setEd({...ed,acc:x.target.value})}/></Fld></div><br/>

@@ -2,7 +2,7 @@
 import {useEffect,useState} from "react";
 import {D} from "./Costing";
 import {useCloud,useCloudDoc} from "./lib/useCloud";
-import {cutRecipes,cutPieces,CUT_MATCHES,Pc} from "./lib/cutrecipes";
+import {cutRecipes,cutPieces,CUT_MATCHES,cutCodeOf,Pc} from "./lib/cutrecipes";
 import CuttingReport from "./CuttingReport";
 type Row={h:number;w:number;q:number;n?:string;g?:string};
 type Bin={len:number;cap:number;src:string;sid?:string;pcs:Pc[];rem:number};
@@ -43,14 +43,14 @@ export default function BarCutting({P,S}:{P?:any[];S?:any}){
   setOff([...off.filter(o=>!used.has(o.id)),...add]);setMsg(`Stock updated: ${used.size} offcut(s) used, ${add.length} new reusable offcut(s) added.`);setRes(null)};
  const th=(a:string[])=><thead><tr>{a.map(x=><th key={x}>{x}</th>)}</tr></thead>;
  if(rep)return<><div className="row noprint"><button className="btn g" onClick={()=>setRep(false)}>← Back to bar cutting</button><button className="btn" onClick={()=>window.print()}>Print / Save as PDF</button></div>
-  <CuttingReport rec={rec} rows={rows} project={proj} code={pcode} date={new Date().toISOString().slice(0,10)} S={S} prod={(P||[]).find(p=>p.recipe===rec.match)}/></>;
+  <CuttingReport rec={rec} rows={rows} project={proj} code={pcode} date={new Date().toISOString().slice(0,10)} S={S} prod={(P||[]).find(p=>cutCodeOf(p)===rec.match)}/></>;
  return<><h1>Bar cutting optimizer <span className="tag">{rec.name} · {(rec.barLen/1000).toFixed(1)} m bars</span></h1>
  {msg&&<div className="card noprint" style={{background:/^(Enter at least|A cutting rule)/.test(msg)?"#fdecea":"#e3f6e8"}}>{msg}</div>}
  <div className="card noprint"><h3>1 · Product and windows to cut (mm)</h3>
  <div className="f" style={{marginBottom:6}}><div><label>Product</label><select value={rec.id} onChange={e=>{setRid(e.target.value);setRes(null)}}>
   <optgroup label="Ready to cut">{recs.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</optgroup>
-  {(P||[]).some(p=>!CUT_MATCHES.includes(p.recipe||""))&&<optgroup label="No cutting recipe yet">{(P||[]).filter(p=>!CUT_MATCHES.includes(p.recipe||"")).map(p=><option key={p.id} disabled>{p.name}</option>)}</optgroup>}</select></div></div>
- <p className="spec" style={{marginTop:0}}>Only products with a cutting recipe can be planned. The others appear here once their piece lengths are set up.</p><table>{th(["#","Height","Width","Qty",""])}<tbody>{rows.map((x,i)=><tr key={i}><td>W{i+1}</td><td><input type="number" value={x.h||""} onChange={e=>upR(i,{h:+e.target.value})}/></td><td><input type="number" value={x.w||""} onChange={e=>upR(i,{w:+e.target.value})}/></td><td><input type="number" value={x.q||""} onChange={e=>upR(i,{q:+e.target.value})}/></td><td><button className="btn s r" onClick={()=>setRows(rows.filter((_,j)=>j!==i))}>✕</button></td></tr>)}</tbody></table>
+  {(P||[]).some(p=>!cutCodeOf(p))&&<optgroup label="No cutting recipe yet">{(P||[]).filter(p=>!cutCodeOf(p)).map(p=><option key={p.id} disabled>{p.name}</option>)}</optgroup>}</select></div></div>
+ <p className="spec" style={{marginTop:0}}>Only products with a cutting recipe can be planned here. For the others, use “Production sheet” on the Production board.</p><table>{th(["#","Height","Width","Qty",""])}<tbody>{rows.map((x,i)=><tr key={i}><td>W{i+1}</td><td><input type="number" value={x.h||""} onChange={e=>upR(i,{h:+e.target.value})}/></td><td><input type="number" value={x.w||""} onChange={e=>upR(i,{w:+e.target.value})}/></td><td><input type="number" value={x.q||""} onChange={e=>upR(i,{q:+e.target.value})}/></td><td><button className="btn s r" onClick={()=>setRows(rows.filter((_,j)=>j!==i))}>✕</button></td></tr>)}</tbody></table>
  <p><button className="btn g" onClick={()=>setRows([...rows,{h:0,w:0,q:1}])}>+ Add window</button></p>
  <div className="f"><div><label>Saw blade (kerf) mm</label><input type="number" value={k} onChange={e=>setK(+e.target.value)}/></div><div><label>Keep offcuts ≥ (mm)</label><input type="number" value={mo} onChange={e=>setMo(+e.target.value)}/></div><div><label>Extra per piece (weld) mm</label><input type="number" value={al} onChange={e=>setAl(+e.target.value)}/></div><div><label>&nbsp;</label><label><input type="checkbox" checked={use} onChange={e=>setUse(e.target.checked)}/> Use offcut stock first</label><div className="spec" style={{maxWidth:300}}>Offcuts are leftover bar pieces from earlier jobs (listed under Offcut stock below). When ticked, pieces are cut from them first, so fewer new bars are used.</div></div></div>
  {rows.some(r=>(r.w>0&&r.w<300)||(r.h>0&&r.h<300))&&<div style={{background:"#fff4e5",border:"1px solid #e8a33d",padding:"8px 12px",borderRadius:4,margin:"0 0 10px"}}><b>Check the sizes.</b> They are entered in millimetres, and a window under 300 mm is very unlikely. Did you enter inches? (60 inches = 1524 mm)</div>}

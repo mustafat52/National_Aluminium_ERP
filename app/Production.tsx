@@ -1,18 +1,29 @@
 "use client";
 import {useState} from "react";
 import {IS,MAP,ITEM_LAST} from "./lib/stages";
-import {CUT_MATCHES} from "./lib/cutrecipes";
+import {CUT_MATCHES,cutCodeOf,cutRecipes} from "./lib/cutrecipes";
+import {defLay,defMesh} from "./lib/winlayout";
+import CuttingReport from "./CuttingReport";
+import {useCloudDoc} from "./lib/useCloud";
+import {D} from "./Costing";
 
 const CG=(a:number[])=><colgroup>{a.map((w,i)=><col key={i} style={{width:w+"%"}}/>)}</colgroup>;
 export default function Production({O,setO,S,go,P,qOf,sel,onSel}:any){
- const[jc,setJc]=useState<any>(null),[js,setJs]=useState("all"),[fs,setFs]=useState("all"),[done,setDone]=useState(false),[cf,setCf]=useState<any>(null),[oc,setOc]=useState(true);
+ const[jc,setJc]=useState<any>(null),[js,setJs]=useState("all"),[fs,setFs]=useState("all"),[done,setDone]=useState(false),[cf,setCf]=useState<any>(null),[oc,setOc]=useState(true),[sh,setSh]=useState<any>(null);
+ const[RC]=useCloudDoc<any>("recipe",D);
  const ist=(o:any)=>(o.lines||[]).map((_:any,j:number)=>(o.ist||[])[j]||0);
  const items=O.flatMap((o:any)=>(o.lines||[]).map((l:any,i:number)=>({o,l,i,s:ist(o)[i]})));
  const setStage=(o:any,i:number,v:number)=>setO(O.map((x:any)=>{if(x.id!==o.id)return x;const a=ist(x);a[i]=Math.max(0,Math.min(ITEM_LAST,v));return{...x,ist:a,stage:MAP[Math.min(...a)]}}));
- const rc=(l:any)=>(P||[]).find((p:any)=>p.id===l.pid)?.recipe;
+ const rc=(l:any)=>cutCodeOf((P||[]).find((p:any)=>p.id===l.pid));
  const cut=(o:any,only?:number[])=>{const f=o.dim==="mm"?1:25.4,L=(o.lines||[]).filter((l:any,j:number)=>CUT_MATCHES.includes(rc(l))&&(!only||only.includes(j)));if(!L.length){alert("No items in this order have a cutting recipe yet.");return}
   const m=rc(L[0]),L2=L.filter((l:any)=>rc(l)===m);if(L2.length<L.length)alert("This order has items with different cutting recipes. Only the first group is opened; open Bar cutting again for the others.");
   localStorage.setItem("ng2_cutjob",JSON.stringify({recipe:m,job:{project:[o.name,o.site].filter(Boolean).join(" – "),code:o.no||""},rows:L2.map((l:any)=>({h:Math.round(l.h*f),w:Math.round(l.w*f),q:l.qty,n:l.loc||"",g:(()=>{const gg=l.gl||(P||[]).find((p:any)=>p.id===l.pid)?.glass||"";return gg&&gg!=="-"?gg:""})()}))}));go("bar")};
+ if(sh){const o=O.find((x:any)=>x.id===sh.id)||sh,f=o.dim==="mm"?1:25.4,recs=cutRecipes(RC);
+  const rows=(o.lines||[]).map((l:any)=>{const p=(P||[]).find((z:any)=>z.id===l.pid)||{},gg=l.gl||p.glass||"",g=gg&&gg!=="-"?gg:"",lay=(l.lay||defLay(l.name)) as any,code=cutCodeOf(p);
+   return{h:Math.round(l.h*f),w:Math.round(l.w*f),q:l.qty,n:l.loc||"",g,rec:recs.find(r=>r.match===code),nm:l.name,rem:l.rem||"",add:l.add||[],prod:{series:p.series,finish:p.finish},
+    spec:{lay,W:Math.round(l.w*f),H:Math.round(l.h*f),panels:2,mesh:lay==="slider"?(l.mesh??defMesh(l.name)):false,bf:l.bf||0,hinge:l.hinge==="R"?"R":"L",toughened:/tough/i.test(g)}}});
+  return<><div className="row noprint"><button className="btn g" onClick={()=>setSh(null)}>← Back to the board</button><button className="btn" onClick={()=>window.print()}>Print / Save as PDF</button></div>
+   <CuttingReport rows={rows} project={[o.name,o.site].filter(Boolean).join(" – ")} code={o.no||""} date={new Date().toISOString().slice(0,10)} S={S}/></>}
  if(jc){const o=O.find((x:any)=>x.id===jc.id)||jc,f=o.dim==="mm"?1/25.4:1,box=<td>☐</td>;
   return<><div className="row noprint"><button className="btn g" onClick={()=>setJc(null)}>← Back</button><button className="btn" onClick={()=>window.print()}>Print job card</button></div>
   <div className="doc qd"><div className="top"><div className="co"><div className="logo"/><div><h2>Job card</h2><div className="spec">{S.name}</div></div></div><div className="meta"><div className="qt" style={{fontSize:26}}>{o.no}</div><table><tbody><tr><td>Customer</td><td><b>{o.name}</b></td></tr><tr><td>Site</td><td>{o.site||"-"}</td></tr><tr><td>Phone</td><td>{o.phone||"-"}</td></tr></tbody></table></div></div><div className="rule"/>
@@ -38,7 +49,7 @@ export default function Production({O,setO,S,go,P,qOf,sel,onSel}:any){
    <div style={{overflowX:"auto"}}><table><thead><tr><th>#</th><th>Item</th><th>Size</th><th>Qty</th><th>Stage</th><th></th></tr></thead><tbody>
    {shown.map((o:any)=>{const ok=(o.lines||[]).some((l:any)=>CUT_MATCHES.includes(rc(l)));return[
     <tr key={o.id}><td colSpan={6} style={{background:"#eef3f5"}}><div className="row" style={{margin:0}}><b>{o.no} · {o.name}</b><span className="spec">{[o.site,qOf(o)&&"Quotation "+qOf(o)].filter(Boolean).join(" · ")}</span><div className="sp"/>
-     {(o.lines||[]).length>0&&<><button className="btn s g" onClick={()=>setJc(o)}>Job card</button><button className="btn s g" disabled={!ok} title={ok?"":"No cutting recipe for these items yet"} onClick={()=>cut(o)}>Bar cutting</button></>}</div></td></tr>,
+     {(o.lines||[]).length>0&&<><button className="btn s g" onClick={()=>setSh(o)}>Production sheet</button><button className="btn s g" onClick={()=>setJc(o)}>Job card</button><button className="btn s g" disabled={!ok} title={ok?"":"No cutting recipe for these items yet"} onClick={()=>cut(o)}>Bar cutting</button></>}</div></td></tr>,
     ...(!(o.lines||[]).length?[<tr key={o.id+"x"}><td colSpan={6} className="spec">Created before items were linked. Convert the quotation again.</td></tr>]:rows(o).map((x:any)=><tr key={o.id+x.i}>
      <td>{x.i+1}</td><td>{x.l.name}{x.l.loc?<div className="spec">{x.l.loc}</div>:null}{x.l.desc?<div className="spec">{x.l.desc}</div>:null}</td><td>{x.l.w>0&&x.l.h>0?x.l.w+" × "+x.l.h+" "+(o.dim||"in"):"–"}</td><td>{x.l.qty}</td>
      <td><select value={x.s} onChange={e=>ask(o,x.i,+e.target.value)}>{IS.map((t,si)=><option key={t} value={si}>{t}</option>)}</select></td>
