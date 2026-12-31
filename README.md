@@ -1,5 +1,16 @@
 # National Glass & Aluminium: business system
 
+## Three firms (National / Johar Traders / Raj Enterprise)
+The same four owners log in once, then pick which firm to work in. Inside each firm the
+system, products, rates, cost calculators and recipes are identical and shared. Only the
+books are separate: enquiries, site visits, quotations, orders, collections, vendor bills,
+expenses, dashboard, reports and reminders show only the selected firm's records, and each
+firm has its own letterhead, GSTIN, bank details and quotation numbering (Settings edits
+only the selected firm; the profit margin stays shared). Records saved before this module
+have no firm stamp and belong to National. **No SQL migration is needed** — firm profiles
+live in the existing `settings` table (`company`, `company_johar`, `company_raj`) and the
+firm stamp lives inside each record's JSON. See `app/lib/firm.tsx`.
+
 ## Run it now (demo mode, no database needed)
 1. `npm install`
 2. `npm run dev`

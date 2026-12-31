@@ -25,16 +25,17 @@ import SyncBadge from "./SyncBadge";
 import MobileNav from "./MobileNav";
 import {sb} from "./lib/supabase";
 import {Customers,Expenses,Reports,Settings,ActivityLog,Alerts,RecentActivity,DEF} from "./Accounts";
+import {FirmProvider,useFirm,useFirmList,firmMeta,JOHAR_DEF,RAJ_DEF} from "./lib/firm";
 /** If a screen's file is missing, empty or has no default export, show which one instead of crashing the whole app. */
 const need=(n:string,c:any):any=>c||(()=><div className="card" style={{borderLeft:"4px solid #c0392b"}}><b>Missing file or export: {n}</b><div className="spec">The file for “{n}” (app/{n}.tsx) is missing, empty, or has no default export. Copy it again from the latest delivery, save, then stop and restart the dev server.</div></div>);
 const Costing=need("Costing",CostingX),BarCutting=need("BarCutting",BarCuttingX),Production=need("Production",ProductionX),RateSheet=need("RateSheet",RateSheetX),CostModels=need("CostModels",CostModelsX),Recipes=need("Recipes",RecipesX),SiteVisit=need("SiteVisit",SiteVisitX),JobPicker=need("JobPicker",JobPickerX);
 type Unit="sqft"|"rft"|"pc";
 type P={id:string;name:string;cat:string;series:string;glass:string;finish:string;unit:Unit;rate:number;minArea:number;desc:string;recipe?:string;cutrec?:string;lay?:string;prof?:string;acc?:string};
 type L={pid:string;name:string;spec:string;unit:Unit;minArea:number;rate:number;ov:boolean;w:number;h:number;qty:number;add:string[];custom?:boolean;uom?:string;mv?:string;img?:string;pw?:boolean;cp?:boolean;desc?:string;lay?:string;mesh?:boolean;bf?:number;hinge?:string;loc?:string;gl?:string;sys?:string;rem?:string};
-type Q={enq?:string;id:string;no:string;date:string;name:string;phone:string;email:string;addr:string;site:string;dim:"in"|"mm";lines:L[];disc:number;valid:number;status:string;ver:number;subject?:string;terms?:string[];note?:string;gst?:boolean;gstRate?:number;gstType?:string};
-type En={id:string;name:string;phone:string;src:string;req:string;status:string;date:string};
+type Q={firm?:string;enq?:string;id:string;no:string;date:string;name:string;phone:string;email:string;addr:string;site:string;dim:"in"|"mm";lines:L[];disc:number;valid:number;status:string;ver:number;subject?:string;terms?:string[];note?:string;gst?:boolean;gstRate?:number;gstType?:string};
+type En={firm?:string;id:string;name:string;phone:string;src:string;req:string;status:string;date:string};
 type Pay={amt:number;date:string;mode:string;note:string;ref?:string;rno?:string;rv?:boolean};
-type Or={id:string;no:string;name:string;total:number;stage:number;sv?:number;pay:Pay[];date?:string;due?:string;lines?:L[];ist?:number[];dim?:"in"|"mm";site?:string;phone?:string;addr?:string};
+type Or={firm?:string;id:string;no:string;name:string;total:number;stage:number;sv?:number;pay:Pay[];date?:string;due?:string;lines?:L[];ist?:number[];dim?:"in"|"mm";site?:string;phone?:string;addr?:string};
 const P28:P={"id":"p-28","name":"Aluminium 2 track with grill, Y channel and toughened glass","cat":"Windows","series":"","glass":"Toughened","finish":"-","unit":"sqft","rate":0,"minArea":0,"desc":"","recipe":"alu-2t-g"};
 const SEED:P[]=[{"id": "p-01", "name": "Glass sheet cutting", "cat": "Glass", "series": "", "glass": "-", "finish": "-", "unit": "sqft", "rate": 0, "minArea": 0, "desc": "", "recipe": ""},
 {"id": "p-02", "name": "Normal 2 track 2 shutter sliding window", "cat": "Windows", "series": "", "glass": "-", "finish": "-", "unit": "sqft", "rate": 0, "minArea": 0, "desc": "", "recipe": "alu-2t"},
@@ -73,7 +74,7 @@ const d10=(p:string)=>(p||"").replace(/\D/g,"").slice(-10);
 const uid=()=>Math.random().toString(36).slice(2,8);
 const today=()=>new Date().toISOString().slice(0,10);
 const fy=(d:Date)=>{const y=d.getFullYear()%100;return d.getMonth()>=3?`${y}-${y+1}`:`${y-1}-${y}`};
-const oNo=(n:string)=>"O-"+n.replace(/^Q-/,"").replace(/^NGA\//,"").replace(/\//g,"-");
+const oNo=(n:string)=>{const m=(n||"").match(/^([A-Z]+)\/(.*)$/);return m&&m[1]!=="NGA"?"O-"+m[1]+"-"+m[2].replace(/\//g,"-"):"O-"+n.replace(/^Q-/,"").replace(/^NGA\//,"").replace(/\//g,"-")};
 const TL=(t:string)=>(t||"").split("\n").filter(Boolean);
 const CG=(a:number[])=><colgroup>{a.map((w,i)=><col key={i} style={{width:w+"%"}}/>)}</colgroup>;
 const wd=(n:number):string=>{const a=["","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten","Eleven","Twelve","Thirteen","Fourteen","Fifteen","Sixteen","Seventeen","Eighteen","Nineteen"],b=["","","Twenty","Thirty","Forty","Fifty","Sixty","Seventy","Eighty","Ninety"];
@@ -113,10 +114,18 @@ const Fld=({l,children}:{l:string;children:React.ReactNode})=><div><label>{l}</l
 /** What a quotation line looks like as a drawing (sizes in mm). */
 const wspec=(l:L,dim:"in"|"mm"):WinSpec=>{const f=dim==="mm"?1:25.4,lay=(l.lay as Lay)||defLay(l.name);return{lay,W:Math.round(l.w*f)||1000,H:Math.round(l.h*f)||1000,panels:2,mesh:lay==="slider"?(l.mesh??defMesh(l.name)):false,bf:l.bf||0,hinge:l.hinge==="R"?"R":"L",toughened:/tough/i.test(l.gl||"")}};
 
-export default function App(){
+function AppInner(){
  const[tab,setTab]=useState("dash");
- const[P,setP]=useCloud<P>("products",SEED);const[E,setE]=useCloud<En>("enquiries",ENQ);
- const[Q,setQ]=useCloud<Q>("quotes",SQ);const[O,setO]=useCloud<Or>("orders",SO);const[S,setS]=useCloudDoc<any>("company",DEF);
+ const{firm,openPicker}=useFirm();const FM=firmMeta(firm);
+ const[P,setP]=useCloud<P>("products",SEED);const[E,setE]=useFirmList<En>("enquiries",ENQ);
+ const[Q,setQ]=useFirmList<Q>("quotes",SQ);const[O,setO]=useFirmList<Or>("orders",SO);
+ // Firm profiles: National keeps its existing "company" settings document untouched;
+ // Johar/Raj have their own. The profit margin is shared master data, so it always
+ // comes from (and is written back to) the National document, whichever firm edits it.
+ const[SN,setSN]=useCloudDoc<any>("company",DEF);const[SJ,setSJ]=useCloudDoc<any>("company_johar",JOHAR_DEF);const[SR,setSR]=useCloudDoc<any>("company_raj",RAJ_DEF);
+ const Sraw=firm==="johar"?SJ:firm==="raj"?SR:SN;
+ const S={...Sraw,firm,margin:SN.margin??25};
+ const setS=(n:any)=>{const{firm:_f,...rest}=n;if(+(n.margin??25)!==+(SN.margin??25))setSN({...SN,margin:n.margin});(firm==="johar"?setSJ:firm==="raj"?setSR:setSN)(rest)};
  useEffect(()=>{if(O.some(o=>!o.sv))setO(O.map(migrateOrder))},[O]);
  const[ed,setEd]=useState<P|null>(null);const[dq,setDq]=useState<Q|null>(null);const[bulk,setBulk]=useState<{i:number;t:string}|null>(null);const[view,setView]=useState<Q|null>(null);
  const[ne,setNe]=useState<En|null>(null);const[pm,setPm]=useState<{id:string;amt:string;mode:string;note:string}|null>(null);const[fc,setFc]=useState("All");const[RC]=useCloudDoc<any>("recipe",RD);const[CM,setCM]=useCloudDoc<any>("costmodels",{ov:{}});const MOD=resolveModels(CM,RC,+(S.margin??25));
@@ -127,12 +136,12 @@ export default function App(){
  const lk=(q:Q)=>q.enq||(q.name?E.find(e=>e.name.trim().toLowerCase()===q.name.trim().toLowerCase())?.id:undefined);
  const badRate=(q:Q)=>q.lines.some(l=>!l.custom&&!!l.pid&&l.w>0&&l.h>0&&!(l.rate>0));
  const worked=(q:Q)=>q.status==="Accepted"&&O.some(o=>o.no===oNo(q.no)),Qs=Q.filter(worked);
- const startWork=(q:Q)=>{const nid=uid();setOSel(nid);setOOpen(true);setO([...O,{id:nid,no:oNo(q.no),name:q.name,total:tot(q).total,stage:0,sv:2,pay:[],date:today(),lines:q.lines.filter(l=>!l.custom).map(({img,...r})=>r as L),ist:q.lines.filter(l=>!l.custom).map(()=>0),dim:q.dim,site:q.site,phone:q.phone,addr:q.addr}]);setTab("ord")};
+ const startWork=(q:Q)=>{const nid=uid();setOSel(nid);setOOpen(true);setO([...O,{firm,id:nid,no:oNo(q.no),name:q.name,total:tot(q).total,stage:0,sv:2,pay:[],date:today(),lines:q.lines.filter(l=>!l.custom).map(({img,...r})=>r as L),ist:q.lines.filter(l=>!l.custom).map(()=>0),dim:q.dim,site:q.site,phone:q.phone,addr:q.addr}]);setTab("ord")};
  const ES=["New","Site visit","Estimate","Converted","Lost"],enSt=(e:En)=>e.status==="Quoted"?"Estimate":e.status;
  const[ef,setEf]=useState("All"),[oSel,setOSel]=useState(""),[oOpen,setOOpen]=useState(false);
  const qOf=(o:{no:string})=>Q.find(q=>oNo(q.no)===o.no)?.no||"";
  const curO=O.find(o=>o.id===oSel)||O.find(o=>o.stage<9)||O[0];
- const eNo=()=>{const n=Q.filter(q=>q.no.startsWith("EST-")).map(q=>+q.no.slice(4)||0);return "EST-"+(Math.max(1000,...n)+1)};
+ const eNo=()=>{const p=firm==="national"?"EST-":"EST-"+(S.qprefix||"")+"-";const n=Q.filter(q=>q.no.startsWith(p)).map(q=>+q.no.slice(p.length)||0);return p+(Math.max(1000,...n)+1)};
  const estOf=(id:string)=>Q.find(q=>q.status==="Estimate"&&q.enq===id),quoOf=(id:string)=>Q.find(q=>q.enq===id&&q.status!=="Estimate");
  const upsertQ=(nq:Q)=>setQ(a=>a.some(x=>x.id===nq.id)?a.map(x=>x.id===nq.id?nq:x):[...a,nq]);
  const saveEst=(q:Q)=>{upsertQ(q);if(q.enq)setE(a=>a.map(e=>e.id===q.enq&&enSt(e)!=="Converted"?{...e,status:"Estimate"}:e));setDq(null)};
@@ -143,8 +152,8 @@ export default function App(){
  const rng=(m:any)=>{const r=refRate(m);return inr(r.rate)+" at "+r.h+"×"+r.w+" ft"};
  const calcCard=(p:P)=>{const vs=variantsOf(p.id,MODL);const r=refRate(vs[0]);return<><b>{inr(r.rate)}</b><small> / sq ft at {r.h}×{r.w} ft</small>{!hideNote&&<div className="spec">From the cost calculator. Smaller windows cost more per sq ft, bigger ones less; the exact rate is worked out for the size you quote. <button className="btn s g" style={{padding:"1px 9px",marginLeft:4}} onClick={()=>setHideNote(true)}>Hide</button></div>}{vs.slice(1).map(v=><div className="spec" key={v.id}>{v.label}: <span style={{fontWeight:600,color:"#1d2a30"}}>{inr(refRate(v).rate)}</span> / sq ft at {refRate(v).h}×{refRate(v).w} ft</div>)}</>};
  const fixL=(l:L,dim:"in"|"mm"):L=>{const pr=P.find(x=>x.id===l.pid);if(!pr||l.custom||l.ov)return l;const vs=variantsOf(pr.id,MODL);if(!vs.length)return l;const m=vs.find(v=>v.id===l.mv)||vs[0],f=dim==="mm"?1/25.4:1,r=(v:number)=>Math.ceil(v*f/3)*3/12;return{...l,mv:m.id,rate:rateFor(m,l.h>0?r(l.h):4,l.w>0?r(l.w):5)}};
- const nxt=()=>{const n=Q.filter(q=>q.no.startsWith("NGA/")).map(q=>+(q.no.split("/").pop()||0));return "NGA/"+fy(new Date())+"/"+(Math.max(+(S.qstart||138)-1,...n)+1)};
- const newQ=(e?:En):Q=>({id:uid(),no:nxt(),date:today(),name:e?.name||"",phone:e?.phone||"",email:"",addr:"",site:"",dim:"mm",lines:[],disc:0,valid:15,status:"Draft",ver:1});
+ const nxt=()=>{const p=S.qprefix||"NGA";const n=Q.filter(q=>q.no.startsWith(p+"/")).map(q=>+(q.no.split("/").pop()||0));return p+"/"+fy(new Date())+"/"+(Math.max(+(S.qstart||1)-1,...n)+1)};
+ const newQ=(e?:En):Q=>({firm,id:uid(),no:nxt(),date:today(),name:e?.name||"",phone:e?.phone||"",email:"",addr:"",site:"",dim:"mm",lines:[],disc:0,valid:15,status:"Draft",ver:1});
  const collected=O.reduce((s,o)=>s+o.pay.reduce((a,p)=>a+p.amt,0),0),ordTotal=O.reduce((s,o)=>s+o.total,0);
  const nav=(t:string)=>{if(t==="ord")setOOpen(false);setTab(t);setView(null);setDq(null)};
  const GR:[string,string,string,[string,string][]][]=[["dash","Dashboard","▦",[]],["enq","Enquiries","✉",[]],["visit","Site visits","◉",[]],["quo","Sales","❐",[]],["cus","Customers","☺",[]],["col","Collections","☷",[]],["rem","Reminders","✆",[]],["ven","Vendors","▣",[]],["acc","Accounts","₹",[["exp","Expenses"],["rep","Reports"]]],["work","Orders & Production","◈",[["ord","Orders & payments"],["pro","Production board"],["bar","Bar cutting"]]],["cat","Products & Costing","◫",[["prod","Products"],["rates","Rate sheet"],["recipes","Recipes"],["cost","Costing"]]],["adm","Settings","☰",[["set","Settings"],["act","Activity log"]]]];
@@ -152,7 +161,8 @@ export default function App(){
 const SIDE_HEAD:Record<string,string>={enq:"Sell",col:"Money",work:"Factory",adm:"Admin"};
  const grp=GR.find(g=>g[0]===tab||g[3].some(x=>x[0]===tab));
  const title=(grp&&grp[3].length>1?grp[3].find(x=>x[0]===tab)?.[1]:grp?.[1])||"National Glass";
-  return<><MobileNav GR={GR} tab={tab} title={title} nav={nav}/><div className="side"><div className="brand"><div className="logo">NG</div><div><b>National Glass</b><small>&amp; Aluminium</small></div></div>
+  return<><MobileNav GR={GR} tab={tab} title={title} nav={nav} firm={FM} onSwitch={openPicker}/><div className="side"><div className="brand"><div className="logo" style={{background:FM.bg,fontSize:13,color:"#fff",display:"grid",placeItems:"center",fontWeight:700}}><span style={{position:"relative",zIndex:2}}>{FM.ini}</span></div><div><b>{firm==="national"?"National Glass":FM.short}</b><small>{firm==="national"?"& Aluminium":FM.sub}</small></div></div>
+ <button onClick={openPicker} style={{border:"1px solid #ffffff2a",marginBottom:10}}><span className="i">⇄</span>Switch firm</button>
  {GR.map(g=><div key={g[0]} style={{display:"contents"}}>{SIDE_HEAD[g[0]]&&<div className="sgl">{SIDE_HEAD[g[0]]}</div>}<button className={grp===g?"on":""} onClick={()=>nav(g[3].length?g[3][0][0]:g[0])}><span className="i">{g[2]}</span>{g[1]}</button></div>)}
  <div className="sp"/><SyncBadge/>{process.env.NEXT_PUBLIC_SEED_DEMO==="1"&&<button onClick={()=>{if(confirm("Reset all demo data?")){localStorage.clear();location.reload()}}}>Reset demo</button>}</div>
  <div className="main">
@@ -189,7 +199,7 @@ const SIDE_HEAD:Record<string,string>={enq:"Sell",col:"Money",work:"Factory",adm
  {!q&&e&&<button className="btn s" onClick={()=>setDq({...newQ(e),no:eNo(),status:"Estimate",enq:e.id})}>Make estimate</button>}
  {q&&isEst&&<><button className="btn s g" onClick={()=>setDq(q)}>Edit estimate</button> <button className="btn s" disabled={!q.name||!q.lines.length||badRate(q)} title={badRate(q)?"Some items have no rate yet":""} onClick={()=>toQuote(q)}>Convert to quotation</button></>}
  {q&&!isEst&&<><button className="btn s g" onClick={()=>setView(q)}>View / Print</button> <button className="btn s g" onClick={()=>setDq(q)}>Edit (new version)</button> <button className="btn s g" onClick={()=>setDq({...q,id:uid(),no:nxt(),date:today(),status:"Draft",ver:1})}>Duplicate</button>{q.status==="Accepted"&&<> <button className="btn s" onClick={()=>startWork(q)}>Start work</button></>}</>} <button className="btn s r" onClick={()=>del(it)}>Delete</button></td></tr>})}</tbody></table>{!items.length&&<p className="spec">Nothing in the pipeline. Add an enquiry to start.</p>}</div></>})()}
- {tab==="prod"&&<><h1>Product &amp; rate master</h1>{hideNote&&<button className="btn s g" style={{marginBottom:12}} onClick={()=>setHideNote(false)}>Show price notes</button>}{P.some(p=>!p.rate&&!hasCalc(p))&&<div className="card" style={{padding:14,display:"flex",gap:12,alignItems:"center"}}><span>{P.filter(p=>!p.rate&&!hasCalc(p)).length} of {P.length} products have no rate yet.</span><div className="sp"/><button className="btn s" onClick={()=>setTab("rates")}>Open rate sheet</button></div>}<div className="row"><button className="btn" onClick={()=>setEd({id:uid(),name:"",cat:"Windows",series:"",glass:"",finish:"",unit:"sqft",rate:0,minArea:0,desc:""})}>+ Add product</button></div>
+ {tab==="prod"&&<><h1>Product &amp; rate master</h1><p className="spec" style={{marginTop:-8}}>Products and rates are shared by all three firms — change a rate here and it applies in National, Johar Traders and Raj Enterprise.</p>{hideNote&&<button className="btn s g" style={{marginBottom:12}} onClick={()=>setHideNote(false)}>Show price notes</button>}{P.some(p=>!p.rate&&!hasCalc(p))&&<div className="card" style={{padding:14,display:"flex",gap:12,alignItems:"center"}}><span>{P.filter(p=>!p.rate&&!hasCalc(p)).length} of {P.length} products have no rate yet.</span><div className="sp"/><button className="btn s" onClick={()=>setTab("rates")}>Open rate sheet</button></div>}<div className="row"><button className="btn" onClick={()=>setEd({id:uid(),name:"",cat:"Windows",series:"",glass:"",finish:"",unit:"sqft",rate:0,minArea:0,desc:""})}>+ Add product</button></div>
  {ed&&<div className="card"><div className="f">
  <Fld l="Name"><input value={ed.name} onChange={x=>setEd({...ed,name:x.target.value})}/></Fld>
  <Fld l="Category"><select value={ed.cat} onChange={x=>setEd({...ed,cat:x.target.value})}>{["Windows","Doors","Partitions","Interiors","Profiles","Glass"].map(s=><option key={s}>{s}</option>)}</select></Fld>
@@ -210,7 +220,7 @@ const SIDE_HEAD:Record<string,string>={enq:"Sell",col:"Money",work:"Factory",adm
  <div className="price">{hasCalc(p)?calcCard(p):<>{p.rate>0?<b>{inr(p.rate)}</b>:<b style={{color:"#b3382c",fontSize:20}}>Rate not set</b>}<small> / {p.unit==="sqft"?"sq ft":p.unit==="rft"?"running ft":"piece"}{p.minArea>0?" · min "+p.minArea+" sq ft":""}</small></>}</div>
  <div className="row" style={{margin:0}}><button className="btn s g" onClick={()=>setEd(p)}>Edit</button><button className="btn s r" onClick={()=>confirm("Delete "+p.name+"? Old quotes keep their saved rates.")&&setP(P.filter(i=>i.id!==p.id))}>Delete</button></div></div></div>)}</div></>}
 
- {tab==="cus"&&<Customers Q={Qc} O={O} S={S} tot={tot}/>}{tab==="rem"&&<Reminders O={O} Q={Qc} S={S} tot={tot} go={nav} viewQuote={(q:any)=>{setView(q);setTab("enq")}}/>}{tab==="ven"&&<Vendors S={S}/>}{tab==="col"&&<Collections O={O} setO={setO} S={S} dateOf={(o:any)=>o.date||Q.find(q=>oNo(q.no)===o.no)?.date||""}/>}{tab==="exp"&&<Expenses/>}{tab==="rep"&&<Reports Q={Qc} O={O} E={E} tot={tot}/>}{tab==="act"&&<ActivityLog/>}{tab==="set"&&<Settings S={S} setS={setS}/>}
+ {tab==="cus"&&<Customers Q={Qc} O={O} S={S} tot={tot}/>}{tab==="rem"&&<Reminders O={O} Q={Qc} S={S} tot={tot} go={nav} viewQuote={(q:any)=>{setView(q);setTab("enq")}}/>}{tab==="ven"&&<Vendors S={S}/>}{tab==="col"&&<Collections O={O} setO={setO} S={S} dateOf={(o:any)=>o.date||Q.find(q=>oNo(q.no)===o.no)?.date||""}/>}{tab==="exp"&&<Expenses/>}{tab==="rep"&&<Reports Q={Qc} O={O} E={E} tot={tot}/>}{tab==="act"&&<ActivityLog/>}{tab==="set"&&<Settings S={S} setS={setS} firmName={FM.name} def={firm==="johar"?JOHAR_DEF:firm==="raj"?RAJ_DEF:DEF}/>} 
  {tab==="visit"&&<SiteVisit P={P} S={S} MOD={MODL} onQuote={(v:any)=>{const dm=v.unit==="mm"?"mm":"in",f=v.unit==="ft"?12:1,rd2=(x:number)=>Math.round(x*100)/100,qq=newQ();setDq({...qq,no:eNo(),status:"Estimate",name:v.name,phone:v.phone,site:v.site,dim:dm,lines:v.rows.filter((r:any)=>r.pid&&r.w>0&&r.h>0).map((r:any)=>{const p=P.find(x=>x.id===r.pid)!;return fixL({...ln(p,rd2(r.w*f),rd2(r.h*f),r.q,v.inst?["Installation"]:[]),loc:r.loc||"",lay:(p.lay as any)||defLay(p.name),mesh:defMesh(p.name)},dm)})});setTab("enq")}}/>}
  {tab==="pro"&&<Production O={O} setO={setO} S={S} P={P} go={setTab} qOf={qOf} sel={curO?.id||""} onSel={setOSel}/>}
  {tab==="bar"&&<BarCutting P={P} S={S}/>}
@@ -311,3 +321,5 @@ const SIDE_HEAD:Record<string,string>={enq:"Sell",col:"Money",work:"Factory",adm
  </div>{pm&&<div className="ov" onClick={()=>setPm(null)}><div className="modal" onClick={e=>e.stopPropagation()}><h3>Record payment</h3><div className="f"><Fld l="Amount (₹)"><input type="number" autoFocus value={pm.amt} onChange={x=>setPm({...pm,amt:x.target.value})}/></Fld><Fld l="Mode"><select value={pm.mode} onChange={x=>setPm({...pm,mode:x.target.value})}>{["UPI","Cash","Bank transfer","Cheque"].map(m=><option key={m}>{m}</option>)}</select></Fld></div><Fld l="Note"><input value={pm.note} onChange={x=>setPm({...pm,note:x.target.value})}/></Fld><br/>
  <button className="btn" onClick={()=>{const a=+pm.amt,oo=O.find(x=>x.id===pm.id),left=oo?oo.total-oo.pay.reduce((s,p)=>s+p.amt,0):0;if(a>left+0.5){alert("That is more than the balance of "+inr(left)+". Use Collections to record advances or corrections.");return}if(a>0)setO(O.map(x=>x.id===pm.id?{...x,pay:[...x.pay,{amt:a,date:today(),mode:pm.mode,note:pm.note}]}:x));setPm(null)}}>Save payment</button> <button className="btn g" onClick={()=>setPm(null)}>Cancel</button></div></div>}</>;
 }
+/** Three firms, one login: pick the firm first, then the same system opens with that firm's books. */
+export default function App(){return<FirmProvider><AppInner/></FirmProvider>}

@@ -2,7 +2,7 @@
 import {useState} from "react";
 import {sb} from "./lib/supabase";
 const TABLES=["products","enquiries","quotes","orders","expenses","site_visits","offcuts","recipes"];
-const DOCS=["company","recipe","costmodels"];
+const DOCS=["company","company_johar","company_raj","recipe","costmodels","vendors","reminders"];
 async function readAll(){
  const tables:Record<string,any[]>={},docs:Record<string,any>={};
  for(const t of TABLES){
@@ -34,7 +34,7 @@ export default function Backup(){
    for(const k of DOCS){if(!j.docs?.[k])continue;if(!sb)localStorage.setItem("ng3_doc_"+k,JSON.stringify(j.docs[k]));else{const{error}=await sb.from("settings").upsert({id:k,data:j.docs[k]});if(error)throw new Error(k+": "+error.message)}}
    setMsg("Restored "+n+" records. Reloading…");setTimeout(()=>location.reload(),900)}catch(e:any){setMsg("Restore stopped: "+e.message+". Nothing was deleted; you can try again.")}setBusy(false)};
  return<div className="card"><h3>Backup &amp; restore</h3>
-  <p className="spec">A backup is one file with every product, enquiry, quotation, order, payment, expense, site visit and setting. Keep a copy somewhere safe (email it to yourself or save it to Drive). {sb?"Your data is stored online in Supabase; a backup is your extra safety copy.":"Your data is stored in this browser only, so a backup is the only protection if the browser data is cleared."}</p>
+  <p className="spec">A backup is one file with every product, enquiry, quotation, order, payment, expense, site visit and setting for all three firms (National, Johar Traders and Raj Enterprise), including vendor profiles and reminder history. Keep a copy somewhere safe (email it to yourself or save it to Drive). {sb?"Your data is stored online in Supabase; a backup is your extra safety copy.":"Your data is stored in this browser only, so a backup is the only protection if the browser data is cleared."}</p>
   <p style={{color:days===null||days>7?"#b3382c":"#1d6b35",fontWeight:600}}>{days===null?"No backup downloaded yet.":days===0?"Last backup: today.":"Last backup: "+days+" day"+(days===1?"":"s")+" ago."}</p>
   <div className="row"><button className="btn" disabled={busy} onClick={download}>Download backup</button>
    <label className="btn g" style={{cursor:"pointer",opacity:busy?.5:1}}>Restore from a backup file…<input type="file" accept="application/json,.json" style={{display:"none"}} disabled={busy} onChange={e=>{const f=e.target.files?.[0];e.target.value="";if(f)restore(f)}}/></label></div>

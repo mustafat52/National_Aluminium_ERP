@@ -2,7 +2,8 @@
 import {useEffect,useState} from "react";
 import {run,D} from "./Costing";
 import {variantsOf,rateFor,limitMsg} from "./lib/costmodel";
-import {useCloud,useCloudDoc} from "./lib/useCloud";
+import {useCloudDoc} from "./lib/useCloud";
+import {useFirmList} from "./lib/firm";
 const inr=(n:number)=>"₹"+Math.round(n).toLocaleString("en-IN");const uid=()=>Math.random().toString(36).slice(2,8);const today=()=>new Date().toISOString().slice(0,10);
 const F:any={in:1,ft:12,mm:1/25.4},R3=(v:number)=>Math.ceil(v/3)*3;
 const blank=()=>({id:uid(),date:today(),name:"",phone:"",site:"",unit:"in",margin:25,range:500,inst:false,trans:false,transAmt:2000,rows:[{loc:"",pid:"",w:0,h:0,q:1,photo:""}]});
@@ -20,7 +21,7 @@ function est(v:any,P:any[],S:any,RC:any,MOD:any={}){
 const Fl=({l,children}:any)=><div><label>{l}</label>{children}</div>;
 const Seg=({v,o,on}:{v:string;o:string[];on:(x:string)=>void})=><div className="seg">{o.map(x=><button key={x} className={v===x?"on":""} onClick={()=>on(x)}>{x}</button>)}</div>;
 export default function SiteVisit({P,S,onQuote,MOD}:any){
- const[V,setV]=useCloud<any>("site_visits",SEEDV);const[cur,setCur]=useState<any>(null);const[cl,setCl]=useState(false);const[RC]=useCloudDoc<any>("recipe",D);
+ const[V,setV]=useFirmList<any>("site_visits",SEEDV);const[cur,setCur]=useState<any>(null);const[cl,setCl]=useState(false);const[RC]=useCloudDoc<any>("recipe",D);
  const save=(v:any)=>setV(V.some(x=>x.id===v.id)?V.map(x=>x.id===v.id?v:x):[v,...V]);
  if(!cur)return<div className="sv sv2"><div className="vt"><h1>Site visits</h1><div className="sp"/><button className="btn" onClick={()=>{setCl(false);setCur(blank())}}>+ New site visit</button></div>
  <div className="card vlist">{V.map(v=>{const e=est(v,P,S,RC,MOD);return<div className="vi" key={v.id} onClick={()=>{setCl(false);setCur(v)}}><div className="vi-m"><b>{v.name||"Unnamed"}</b><span className="spec">{v.site||"–"} · {v.date} · {v.rows.length} window{v.rows.length===1?"":"s"}</span></div><div className="vi-r"><span className="vi-p">{inr(e.lo)} – {inr(e.hi)}</span><button className="x" title="Delete visit" onClick={x=>{x.stopPropagation();setV(V.filter(y=>y.id!==v.id))}}>✕</button></div></div>})}{!V.length&&<p className="spec" style={{padding:18,margin:0}}>No site visits yet.</p>}</div></div>;

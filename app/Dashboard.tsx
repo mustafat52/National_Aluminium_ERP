@@ -1,5 +1,5 @@
 "use client";
-import {useCloud} from "./lib/useCloud";
+import {useFirmList} from "./lib/firm";
 import {XS,RecentActivity} from "./Accounts";
 import {paidAmt,balOf} from "./lib/vendorcalc";
 /** Owner's dashboard: one screen that answers "where do we stand today?"
@@ -18,7 +18,7 @@ const ist=(o:any):number[]=>(o.lines||[]).map((_:any,i:number)=>(o.ist||[])[i]||
 const MN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 
 export default function Dashboard({O,Q,Qc,E,S,tot,go,newEstimate,dateOf}:any){
- const[X]=useCloud<any>("expenses",XS);
+ const[X]=useFirmList<any>("expenses",XS);
  const td=today(),month=td.slice(0,7),hr=new Date().getHours();
  // ---------- money in
  const bills=O.map((o:any)=>{const p=paid(o),bal=Math.round((o.total-p)*100)/100,due=o.due||"";return{o,p,bal,due,over:bal>0.5&&due&&due<td?days(due,td):0}});

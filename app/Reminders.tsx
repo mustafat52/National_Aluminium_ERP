@@ -1,6 +1,7 @@
 "use client";
 import {useState} from "react";
-import {useCloud,useCloudDoc} from "./lib/useCloud";
+import {useCloudDoc} from "./lib/useCloud";
+import {useFirmList,useFirm} from "./lib/firm";
 import {XS} from "./Accounts";
 import {balOf} from "./lib/vendorcalc";
 import {logEvent} from "./lib/activity";
@@ -18,7 +19,7 @@ const wa=(p:string,t:string)=>"https://wa.me/91"+d10(p)+"?text="+encodeURICompon
 const ago=(d?:string)=>{if(!d)return"Never reminded";const n=days(d,today());return n<=0?"Reminded today":n===1?"Reminded yesterday":"Reminded "+n+" days ago"};
 
 export default function Reminders({O,Q,S,tot,go,viewQuote}:{O:any[];Q:any[];S:any;tot:(q:any)=>any;go:(t:string)=>void;viewQuote:(q:any)=>void}){
- const[X]=useCloud<any>("expenses",XS);
+ const[X]=useFirmList<any>("expenses",XS);const{firm}=useFirm();
  const[vd]=useCloudDoc<{list:any[]}>("vendors",{list:[]});
  const[log,setLog]=useCloudDoc<{log:Record<string,string>}>("reminders",{log:{}});
  const[tabv,setTabv]=useState<"pay"|"quo"|"ven">("pay"),[only,setOnly]=useState(false);
@@ -51,7 +52,7 @@ export default function Reminders({O,Q,S,tot,go,viewQuote}:{O:any[];Q:any[];S:an
   <div className="chips" style={{margin:"10px 0 14px"}}><Chip id="pay" t="Payments due" n={custs.length}/><Chip id="quo" t="Quotes to follow up" n={quotes.length}/><Chip id="ven" t="Vendors to pay" n={vens.length}/></div>
 
   {tabv==="pay"&&<><label style={{display:"block",marginBottom:10}}><input type="checkbox" checked={only} onChange={e=>setOnly(e.target.checked)}/> Show only overdue</label>
-   <div className="gr">{custs.map(c=>{const k="c:"+c.key,ob=c.bills.sort((a:any,b:any)=>b.over-a.over);
+   <div className="gr">{custs.map(c=>{const k=(firm==="national"?"":firm+":")+"c:"+c.key,ob=c.bills.sort((a:any,b:any)=>b.over-a.over);
     const msg="Dear "+c.name+",\n\nA gentle reminder of the pending payment:\n"+ob.map((b:any)=>"• "+b.no+": "+inr(b.bal)+(b.due?" (due "+dmy(b.due)+")":"")).join("\n")+"\n\nTotal pending: "+inr(c.bal)+"\nKindly arrange the payment at the earliest.\n\n– "+S.name;
     return<div className="rc" key={c.key}><div className="rt"><b>{c.name}</b><span className="am">{inr(c.bal)}</span></div>
      <div className="rl">{ob.map((b:any)=><div key={b.no}>{b.no}: {inr(b.bal)}{b.over>0?<span className="lt"> · {b.over} days late</span>:b.due?" · due "+dmy(b.due):""}</div>)}</div>

@@ -20,11 +20,11 @@ export default function AuthGate({children}:{children:React.ReactNode}){
   if(du===undefined)return null;
   if(!du)return<div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr)",placeItems:"center",minHeight:"100vh",padding:16}}><div className="card" style={{width:"min(380px,100%)"}}><Brand/><h3>Who is signing in?</h3>
    {NAMES.map(n=><button key={n} className="btn g" style={{width:"100%",marginBottom:10}} onClick={()=>{sessionStorage.setItem("ng_user",n);sessionStorage.setItem("ng_me",n);setDu(n);setWl(true);logEvent("signed in","","session")}}>{n}</button>)}</div></div>;
-  return<>{children}{wl&&<Welcome name={du} onDone={done}/>}{outBtn(du,()=>{logEvent("signed out","","session");sessionStorage.removeItem("ng_user");setDu(null)})}</>;
+  return<>{children}{wl&&<Welcome name={du} onDone={done}/>}{outBtn(du,()=>{logEvent("signed out","","session");sessionStorage.removeItem("ng_user");sessionStorage.removeItem("ng_firm_chosen");setDu(null)})}</>;
  }
  if(s===undefined)return<div style={{padding:40}}>Loading…</div>;
- if(s&&own&&nm)return<>{children}{wl&&<Welcome name={nm} onDone={done}/>}{outBtn(nm,()=>{sessionStorage.removeItem(key);logEvent("signed out","","session").finally(()=>sb!.auth.signOut())})}</>;
- if(s&&own===false)return<div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr)",placeItems:"center",minHeight:"100vh",padding:16}}><div className="card" style={{width:"min(380px,100%)"}}><h3>Not an owner account</h3><p className="spec">{s.user.email} is not on the owners list. Ask the administrator to add it.</p>{outBtn(s.user.email,()=>sb!.auth.signOut())}</div></div>;
+ if(s&&own&&nm)return<>{children}{wl&&<Welcome name={nm} onDone={done}/>}{outBtn(nm,()=>{sessionStorage.removeItem(key);sessionStorage.removeItem("ng_firm_chosen");logEvent("signed out","","session").finally(()=>sb!.auth.signOut())})}</>;
+ if(s&&own===false)return<div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr)",placeItems:"center",minHeight:"100vh",padding:16}}><div className="card" style={{width:"min(380px,100%)"}}><h3>Not an owner account</h3><p className="spec">{s.user.email} is not on the owners list. Ask the administrator to add it.</p>{outBtn(s.user.email,()=>{sessionStorage.removeItem("ng_firm_chosen");sb!.auth.signOut()})}</div></div>;
  if(s)return<div style={{padding:40}}>Checking access…</div>;
  return<div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr)",placeItems:"center",minHeight:"100vh",padding:16}}><div className="card" style={{width:"min(380px,100%)"}}><Brand/>
  <label>Email</label><input type="email" value={e} onChange={x=>setE(x.target.value)}/><br/><br/><label>Password</label><input type="password" value={p} onChange={x=>setP(x.target.value)}/><br/>

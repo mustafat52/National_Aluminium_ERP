@@ -2,6 +2,7 @@
 import {useState} from "react";
 import {Head} from "./Accounts";
 import {logEvent} from "./lib/activity";
+import {useFirm} from "./lib/firm";
 /** Payment collection: who owes how much against which bill, the full customer ledger, receipts and statements.
  *  A "bill" here is an order (its total is what the customer owes). Payments live on the order, as before, so every other screen stays in step. */
 type Pay={amt:number;date:string;mode:string;note:string;ref?:string;rno?:string;rv?:boolean};
@@ -15,12 +16,12 @@ const dl=(n:string,t:string)=>{const a=document.createElement("a");a.href=URL.cr
 const csv=(v:any)=>'"'+String(v??"").replace(/"/g,'""')+'"';
 const ckey=(o:any)=>((o.phone||"").replace(/\D/g,"").slice(-10))||(o.name||"").trim().toLowerCase();
 const MODES=["UPI","Cash","Bank transfer","Cheque"];
-const nextRno=(O:any[])=>"RC-"+String(Math.max(0,...O.flatMap(o=>o.pay.map((p:Pay)=>+((p.rno||"").replace(/\D/g,""))||0)))+1).padStart(4,"0");
+const nextRno=(O:any[],firm:string)=>(firm==="national"?"RC-":"RC-"+({johar:"JT",raj:"RE"} as any)[firm]+"-")+String(Math.max(0,...O.flatMap(o=>o.pay.map((p:Pay)=>+((p.rno||"").replace(/\D/g,""))||0)))+1).padStart(4,"0");
 
 export default function Collections({O,setO,S,dateOf}:{O:any[];setO:(o:any[])=>void;S:any;dateOf:(o:any)=>string}){
  const[view,setView]=useState<"cust"|"bills"|"rec">("cust"),[sel,setSel]=useState(""),[q,setQ]=useState(""),[showPaid,setShowPaid]=useState(false);
  const[f,setF]=useState<any>(null),[err,setErr]=useState(""),[rc,setRc]=useState<any>(null),[st,setSt]=useState(false),[rv,setRv]=useState<any>(null);
- const td=today();
+ const td=today();const{firm}=useFirm();
  const bills=O.map(o=>{const paid=sum(o.pay,(p:Pay)=>p.amt),date=dateOf(o)||o.pay[0]?.date||"",due=o.due||"";
   const bal=r2(o.total-paid),over=bal>0.5&&due&&due<td?days(due,td):0,age=bal>0.5&&date?days(date,td):0;
   return{o,date,due,total:o.total,paid,bal,over,age,key:ckey(o)}}).sort((a,b)=>(a.date||"").localeCompare(b.date||""));
@@ -45,7 +46,7 @@ export default function Collections({O,setO,S,dateOf}:{O:any[];setO:(o:any[])=>v
   const open=c.bills.filter(b=>b.bal>0.5),owed=r2(sum(open,b=>b.bal)),pl=plan();
   if(f.bill==="auto"&&amt>owed+0.5)return setErr("This is "+inr(amt-owed)+" more than "+c.name+" owes ("+inr(owed)+").");
   if(f.bill!=="auto"){const b=open.find(x=>x.o.id===f.bill);if(!b)return setErr("Choose the bill.");if(amt>b.bal+0.5)return setErr("This is more than the balance of "+b.o.no+" ("+inr(b.bal)+").")}
-  const rno=nextRno(O);
+  const rno=nextRno(O,firm);
   setO(O.map(o=>{const x=pl.find(p=>p.b.o.id===o.id);return x?{...o,pay:[...o.pay,{amt:x.a,date:f.date,mode:f.mode,ref:f.ref,note:f.note||"Payment received",rno}]}:o}));
   logEvent("recorded","payment "+inr(amt)+" from "+c.name+" ("+pl.map(x=>x.b.o.no).join(", ")+") "+rno,"orders");
   setRc({rno,date:f.date,mode:f.mode,ref:f.ref,note:f.note,c,amt,parts:pl.map(x=>({no:x.b.o.no,total:x.b.total,a:x.a,after:r2(x.b.bal-x.a)})),after:r2(c.bal-amt)});setF(null)};

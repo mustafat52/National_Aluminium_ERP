@@ -1,6 +1,7 @@
 "use client";
 import {useState} from "react";
-import {useCloud,useCloudDoc} from "./lib/useCloud";
+import {useCloudDoc} from "./lib/useCloud";
+import {useFirmList,useFirm} from "./lib/firm";
 import {Head,XS,CATS} from "./Accounts";
 import {logEvent} from "./lib/activity";
 import {paidAmt,balOf,r2} from "./lib/vendorcalc";
@@ -19,12 +20,12 @@ const csv=(v:any)=>'"'+String(v??"").replace(/"/g,'""')+'"';
 const dl=(n:string,t:string)=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"text/csv"}));a.download=n;a.click()};
 const MODES=["Bank transfer","UPI","Cash","Cheque"];
 const itemsText=(x:any)=>x.items&&x.items.length?x.items.map((i:any)=>i.d+(i.q?" × "+i.q+(i.u?" "+i.u:""):"")).join(", "):(x.desc||"");
-const nextVno=(X:any[])=>"PV-"+String(Math.max(0,...X.flatMap(x=>(x.pays||[]).map((p:any)=>+((p.vno||"").replace(/\D/g,""))||0)))+1).padStart(4,"0");
+const nextVno=(X:any[],firm:string)=>(firm==="national"?"PV-":"PV-"+({johar:"JT",raj:"RE"} as any)[firm]+"-")+String(Math.max(0,...X.flatMap(x=>(x.pays||[]).map((p:any)=>+((p.vno||"").replace(/\D/g,""))||0)))+1).padStart(4,"0");
 const EMPTY:V={id:"",name:"",phone:"",gst:"",addr:"",supplies:"",days:30,notes:""};
 
 export default function Vendors({S}:{S:any}){
  const[doc,setDoc]=useCloudDoc<{list:V[]}>("vendors",{list:[]});const V=doc.list||[];
- const[X,setX]=useCloud<any>("expenses",XS);
+ const[X,setX]=useFirmList<any>("expenses",XS);const{firm}=useFirm();
  const[sel,setSel]=useState(""),[q,setQ]=useState(""),[vf,setVf]=useState<any>(null),[bf,setBf]=useState<any>(null),[pf,setPf]=useState<any>(null),[err,setErr]=useState("");
  const[open,setOpen]=useState<string>(""),[rv,setRv]=useState<any>(null),[vc,setVc]=useState<any>(null),[st,setSt]=useState(false);
  const td=today();
@@ -56,7 +57,7 @@ export default function Vendors({S}:{S:any}){
   const due=bf.due||(v.days>0?addDays(bf.date,v.days):"");
   const row:any={cat:bf.cat,date:bf.date,vendor:v.name,vid:v.id,bill:bf.bill,due,items,desc:items.map((i:any)=>i.d).join(", ")||"Purchase",amt,note:bf.note};
   if(bf.id){setX(X.map((x:any)=>x.id===bf.id?{...x,...row,paid:balOf({...x,...row})<=0.5}:x))}
-  else{const id=uid();const pays=bf.paidNow?[{id:uid(),amt,date:bf.date,mode:bf.mode,ref:"",vno:nextVno(X),note:"Paid at purchase"}]:[];setX([{id,...row,paid:!!bf.paidNow,pays},...X])}
+  else{const id=uid();const pays=bf.paidNow?[{id:uid(),amt,date:bf.date,mode:bf.mode,ref:"",vno:nextVno(X,firm),note:"Paid at purchase"}]:[];setX([{id,...row,paid:!!bf.paidNow,pays},...X])}
   logEvent(bf.id?"changed":"recorded","bill "+(bf.bill||"")+" "+inr(amt)+" from "+v.name,"expenses");setBf(null);setErr("")};
  const delBill=(b:any)=>{if(b.x.pays&&b.x.pays.length)return;if(!confirm("Delete this bill?"))return;setX(X.filter((x:any)=>x.id!==b.x.id));logEvent("deleted","bill "+(b.x.bill||"")+" of "+b.x.vendor,"expenses")};
 
@@ -70,7 +71,7 @@ export default function Vendors({S}:{S:any}){
   if(!(amt>0))return setErr("Enter the amount paid.");if(!pf.date)return setErr("Enter the payment date.");if(pf.date>td)return setErr("The date can't be in the future.");
   if(pf.bill==="auto"&&amt>owedNow+0.5)return setErr("This is "+inr(amt-owedNow)+" more than you owe "+r.v.name+" ("+inr(owedNow)+").");
   if(pf.bill!=="auto"){const b=o.find((z:any)=>z.x.id===pf.bill);if(!b)return setErr("Choose the bill.");if(amt>b.bal+0.5)return setErr("This is more than the balance of that bill ("+inr(b.bal)+").")}
-  const pl=plan(),vno=nextVno(X);
+  const pl=plan(),vno=nextVno(X,firm);
   setX(X.map((x:any)=>{const z=pl.find(p=>p.b.x.id===x.id);if(!z)return x;const n={...x,pays:[...(x.pays&&x.pays.length?x.pays:(x.paid?[{id:uid(),amt:x.amt,date:x.date,mode:"Earlier",ref:"",vno:"",note:"Marked paid earlier"}]:[])),{id:uid(),amt:z.a,date:pf.date,mode:pf.mode,ref:pf.ref,vno,note:pf.note||"Payment"}]};return{...n,paid:balOf(n)<=0.5}}));
   logEvent("recorded","payment "+inr(amt)+" to "+r.v.name+" "+vno,"expenses");
   setVc({vno,date:pf.date,mode:pf.mode,ref:pf.ref,note:pf.note,v:r.v,amt,parts:pl.map(z=>({no:z.b.x.bill||dmy(z.b.date),total:z.b.amt,a:z.a,after:r2(z.b.bal-z.a)})),after:r2(r.bal-amt)});setPf(null);setErr("")};

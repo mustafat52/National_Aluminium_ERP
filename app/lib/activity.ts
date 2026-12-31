@@ -2,8 +2,9 @@ import {STAGES as ST} from "./stages";
 import {sb} from "./supabase";
 const inr=(n:number)=>"₹"+Math.round(n||0).toLocaleString("en-IN");
 /** Records one action: who (signed-in owner) did what. Database when connected, browser storage in demo mode. */
+const FIRM_NAME:Record<string,string>={national:"National Glass & Aluminium",johar:"Johar Traders",raj:"Raj Enterprise"};
 export async function logEvent(action:string,label:string,tbl="app"):Promise<void>{
- try{
+ try{const fn=FIRM_NAME[localStorage.getItem("ng_firm")||"national"];if(fn&&!label.includes(fn))label=(label?label+" · ":"")+fn;
   if(sb){await sb.rpc("log_event",{p_tbl:tbl,p_action:action,p_label:label});return}
   const who=sessionStorage.getItem("ng_me")||"Owner";let a:any[]=[];
   try{a=JSON.parse(localStorage.getItem("ng4_activity")||"[]")}catch{}

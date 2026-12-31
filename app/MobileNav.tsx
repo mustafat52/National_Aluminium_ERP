@@ -18,7 +18,7 @@ const SECTIONS:[string,[string,string,string][]][]=[
  ["Products & rates",[["prod","Products","◫"],["rates","Rate sheet","◫"],["recipes","Recipes","◫"],["cost","Costing","◫"]]],
  ["Admin",[["set","Settings","☰"],["act","Activity log","☰"]]]];
 /** Phone navigation: top bar (screen title + save status), five bottom tabs and a "More" sheet for everything else. Hidden on desktop by CSS. */
-export default function MobileNav({GR,tab,title,nav}:{GR:G[];tab:string;title:string;nav:(t:string)=>void}){
+export default function MobileNav({GR,tab,title,nav,firm,onSwitch}:{GR:G[];tab:string;title:string;nav:(t:string)=>void;firm?:any;onSwitch?:()=>void}){
  const[more,setMore]=useState(false),[canInstall,setCI]=useState(false),s=useSync();
  useEffect(()=>{setMore(false)},[tab]);
  /* printed documents (job card, quotation) keep their A4 layout and are scaled to fit the phone screen, like a PDF preview */
@@ -30,10 +30,11 @@ export default function MobileNav({GR,tab,title,nav}:{GR:G[];tab:string;title:st
  const st=!sb?"local":s.failed?"bad":s.pending?"busy":"ok",lbl={local:"Local",bad:"Not saved",busy:"Saving…",ok:"Saved"}[st];
  const install=async()=>{const ev=(window as any).__pwa;if(!ev)return;ev.prompt();await ev.userChoice;(window as any).__pwa=null;setCI(false)};
  return<>
-  <div className="mbar noprint"><div className="mlogo">NG</div><b className="mt">{title}</b><span className={"mst "+st}><i/>{lbl}</span></div>
+  <div className="mbar noprint"><div className="mlogo" style={firm?{background:firm.bg}:undefined}>{firm?firm.ini:"NG"}</div><b className="mt">{title}{firm&&<small style={{display:"block",fontSize:11,fontWeight:600,color:"#7a8b94",lineHeight:1.1}}>{firm.short}</small>}</b><span className={"mst "+st}><i/>{lbl}</span></div>
   {more&&<div className="msh-bg noprint" onClick={()=>setMore(false)}/>}
   {more&&<div className="msh noprint" role="dialog" aria-label="More">
    {SECTIONS.map(([t,items])=><div key={t}><div className="msh-t">{t}</div><div className="msh-g">{items.map(([id,label,glyph])=><button key={id} className={tab===id?"on":""} onClick={()=>go(id)}><span className="i">{glyph}</span>{label}</button>)}</div></div>)}
+   {onSwitch&&<><div className="msh-t">Firm</div><div className="msh-g"><button onClick={()=>{setMore(false);onSwitch()}}><span className="i">⇄</span>Switch firm{firm?" ("+firm.short+")":""}</button></div></>}
    {canInstall&&<><div className="msh-t">This app</div><div className="msh-g"><button onClick={install}><span className="i">⬇</span>Install app</button></div></>}</div>}
   <nav className="mnav noprint" aria-label="Main">{MAIN.map(([id,label])=><button key={id} className={active===id?"on":""} onClick={()=>go(id==="work"?"ord":id)}>{IC[id]}{label}</button>)}
    <button className={active==="more"||more?"on":""} onClick={()=>setMore(!more)}>{IC.more}More</button></nav></>;

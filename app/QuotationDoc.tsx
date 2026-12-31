@@ -88,13 +88,13 @@ export default function QuotationDoc({q,t,S,P,calc}:{q:any;t:any;S:any;P:any[];c
   {sysRows.length>0&&<table className="tt sy"><tbody><tr><td className="hdr">System Name</td><td className="hdr">Quantity</td></tr>{sysRows.map(([n,c],i)=><tr key={i}><td>{n}</td><td className="rr">{c}</td></tr>)}</tbody></table>}</>;
 
  return<div className="doc qd"><style>{CSS}</style>
-  {pages.map((pg,i)=><section className="pg" key={i}><Head n={i+1}/><div className="bd">
+  {pages.map((pg,i)=><section className="pg" key={i}>{S.watermark&&<img className="wm" alt="" src={S.watermark}/>}<Head n={i+1}/><div className="bd">
    {pg.k==="cover"&&<div className="cv"><p><b>To</b></p><p><b>{q.name}</b>{(q.addr||q.site)&&<><br/>{q.addr||q.site}</>}</p><div style={{height:"22mm"}}/>
      <p>Dear Customer,</p>{String(S.cover||"").split(/\n\s*\n/).map((para:string,j:number)=><p key={j} style={{whiteSpace:"pre-line"}}>{para}</p>)}
-     <p style={{marginTop:"10mm"}}>For <b>{S.name}</b>,</p>{S.sign?<img src={S.sign} alt="" style={{height:"16mm",display:"block",margin:"3mm 0"}}/>:<div style={{height:"22mm"}}/>}<p>Authorized Signatory</p></div>}
+     <p style={{marginTop:"10mm"}}>For <b>{S.name}</b>,</p>{S.sign?<img src={S.sign} alt="" style={{height:"16mm",display:"block",margin:"3mm 0"}}/>:<div style={{height:"22mm"}}/>}<p>{S.firm&&S.firm!=="national"?(S.role||"Authorized Signatory"):"Authorized Signatory"}</p>{S.firm==="raj"&&S.closing&&<p style={{marginTop:"8mm",fontWeight:600}}>{S.closing}</p>}</div>}
    {pg.k==="win"&&<>{pg.its.map(x=><Block key={x.code} x={x}/>)}{pg.tot&&<Totals/>}</>}
    {pg.k==="tot"&&<Totals/>}
-   {pg.k==="terms"&&<div className="tm">{pg.tk.map((x,j)=>x.k==="h"?<p key={j} className="th"><b><u>{x.t}</u></b></p>:x.k==="u"?<div key={j}><p style={{marginTop:"8mm"}}>{x.t}</p><div className="sg"><span>Authorized Signatory</span><span>Signature of Customer</span></div></div>:<p key={j}>{x.t}</p>)}</div>}
+   {pg.k==="terms"&&<div className="tm">{pg.tk.map((x,j)=>x.k==="h"?<p key={j} className="th"><b><u>{x.t}</u></b></p>:x.k==="u"?<div key={j}><p style={{marginTop:"8mm"}}>{x.t}</p><div className="sg"><span>{S.firm&&S.firm!=="national"?(S.role||"Authorized Signatory"):"Authorized Signatory"}</span><span>Signature of Customer</span></div></div>:<p key={j}>{x.t}</p>)}</div>}
   </div><Foot n={i+1}/></section>)}</div>;
 }
 const CSS=`
@@ -104,7 +104,7 @@ const CSS=`
 .qd .hd img,.qd .ft img{display:block;width:100%}
 .qd .hdt{padding:6mm 10mm;border-bottom:2px solid #b69a6b;font-size:9pt}
 .qd .qn{text-align:right;padding:2mm 10mm 3mm;font-size:8.5pt;color:#222}
-.qd .bd{padding:0 10mm}
+.qd .bd{padding:0 10mm;position:relative;z-index:1}.qd .hd,.qd .qn,.qd .ft{position:relative;z-index:1}.qd .ft{position:absolute}.qd .wm{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);width:58%;z-index:0;pointer-events:none}
 .qd .ft{position:absolute;left:0;right:0;bottom:0}
 .qd .pn{text-align:center;font-weight:bold;font-size:8pt;padding-bottom:1.5mm}
 .qd .ftt{padding:3mm 10mm;font-size:8pt;border-top:1px solid #999;text-align:center}
