@@ -1,6 +1,8 @@
 "use client";
 import {useState} from "react";
 import {IS as IT} from "./lib/stages";
+import {fmtSize} from "./lib/dim";
+import {unitKind,unitLabel,fmtQty} from "./lib/uqc";
 /** Orders & payments: a plain list of orders, and one plain page per order. */
 const inr=(n:number)=>"₹"+Math.round(n).toLocaleString("en-IN");
 const paidOf=(o:any)=>(o.pay||[]).reduce((s:number,p:any)=>s+p.amt,0);
@@ -20,7 +22,7 @@ export default function Orders({O,setO,S,STAGES,qOf,sel,onSel,open,setOpen,onPay
     <select style={{maxWidth:260}} value={st} onChange={e=>{const v=+e.target.value;if(v!==st)setCf(v)}}>{STAGES.map((s:string,i:number)=><option key={s} value={i}>{i+1}. {s}</option>)}</select>
     {STAGES[st+1]&&<button className="btn s" onClick={()=>setCf(st+1)}>Move to {STAGES[st+1]}</button>}</div></div>
    {L.length>0&&<div className="card"><h3>Items</h3><div style={{overflowX:"auto"}}><table className="pl"><thead><tr><th>#</th><th>Item</th><th>Size</th><th>Qty</th><th>Stage</th></tr></thead><tbody>
-    {L.map((l:any,i:number)=><tr key={i}><td>{i+1}</td><td>{l.name}{l.loc?<div className="spec">{l.loc}</div>:null}{l.desc?<div className="spec">{l.desc}</div>:null}</td><td>{l.w>0&&l.h>0?l.w+" × "+l.h+" "+(o.dim||"in"):"–"}</td><td>{l.qty}</td><td>{IT[(o.ist||[])[i]||0]}</td></tr>)}</tbody></table></div>
+    {L.map((l:any,i:number)=><tr key={i}><td>{i+1}</td><td>{l.name}{l.loc?<div className="spec">{l.loc}</div>:null}{l.desc?<div className="spec">{l.desc}</div>:null}</td><td>{l.cp&&unitKind(l.unit)==="measure"?unitLabel(l.unit):o.dim==="kg"&&!l.cp?(l.wt||0)+" kg":l.w>0&&l.h>0?fmtSize(l.w,l.h,o.dim==="kg"?"in":o.dim):l.cp?unitLabel(l.unit):"–"}</td><td>{l.cp&&unitKind(l.unit)==="measure"?fmtQty(l.unit,l.qty):l.qty}</td><td>{IT[(o.ist||[])[i]||0]}</td></tr>)}</tbody></table></div>
     <p className="spec">Item stages are changed on the Production board.</p></div>}
    <div className="card"><div className="row" style={{marginTop:0}}><h3 style={{margin:0}}>Payments</h3><div className="sp"/>
     {bal>0.5&&o.phone&&<a className="btn s g" style={{textDecoration:"none"}} target="_blank" href={"https://wa.me/91"+o.phone.replace(/\D/g,"").slice(-10)+"?text="+encodeURIComponent("Dear "+o.name+", a gentle reminder: "+inr(bal)+" is pending on "+o.no+". – "+S.name)}>WhatsApp reminder</a>}

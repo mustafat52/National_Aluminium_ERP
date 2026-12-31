@@ -46,7 +46,7 @@ export function evaluate(m:Model,H:number,W:number,on:Record<string,boolean>={})
 }
 /** A plain-words warning when a size (in "in", "ft" or "mm") is outside what this product can be made in. Empty if fine. */
 export function limitMsg(m:Model,h:number,w:number,unit:string){
- const L=m.limits;if(!L||!(h>0)||!(w>0))return"";const f=unit==="mm"?1/304.8:unit==="in"?1/12:1,H=h*f,W=w*f,r=(x:number)=>Math.round(x*10)/10;
+ const L=m.limits;if(!L||unit==="kg"||!(h>0)||!(w>0))return"";const f=unit==="mm"?1/304.8:unit==="in"?1/12:1,H=h*f,W=w*f,r=(x:number)=>Math.round(x*10)/10;
  if(L.maxH&&H>L.maxH)return"Height "+r(H)+" ft is more than the maximum of "+L.maxH+" ft for this product.";
  if(L.minH&&H<L.minH)return"Height "+r(H)+" ft is less than the minimum of "+L.minH+" ft for this product.";
  if(L.maxW&&W>L.maxW)return"Width "+r(W)+" ft is more than the maximum of "+L.maxW+" ft for this product.";

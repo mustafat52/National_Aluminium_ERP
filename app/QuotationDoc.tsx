@@ -1,30 +1,42 @@
 "use client";
 import WinDraw from "./WindowDrawing";
 import {defLay,defMesh,Lay,WinSpec} from "./lib/winlayout";
+import {toMm,fmtFt,fmtSize} from "./lib/dim";
+import {unitKind,unitLabel,unitShort,fmtQty,kgFactor,isUqc} from "./lib/uqc";
 const f2=(n:number)=>(n||0).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
 const f3=(n:number)=>(n||0).toLocaleString("en-IN",{minimumFractionDigits:3,maximumFractionDigits:3});
 const TL=(t:string)=>(t||"").split("\n").map(x=>x.trim()).filter(Boolean);
 const dmy=(d:string)=>(d||"").split("-").reverse().join("-");
 const chunk=<T,>(a:T[],n:number)=>{const o:T[][]=[];for(let i=0;i<a.length;i+=n)o.push(a.slice(i,i+n));return o};
-type It={img:string;pc:boolean;rt:number;desc:string;code:number;name:string;sys:string;glass:string;loc:string;W:number;H:number;qty:number;area:number;psf:number;unit:number;val:number;prof:string[];acc:string[];rem:string;spec:WinSpec};
+type It={img:string;pc:boolean;rt:number;desc:string;code:number;name:string;sys:string;glass:string;loc:string;W:number;H:number;sizeStr:string;qty:number;area:number;psf:number;unit:number;val:number;prof:string[];acc:string[];rem:string;spec:WinSpec};
 type Tk={k:"h"|"p"|"u";t:string;w:number};
 const wt=(s:string)=>Math.max(1,Math.ceil(s.length/112));
 
 /** The quotation as a multi-page A4 document: cover letter, one sheet per window (drawing + price), totals, terms. */
 export default function QuotationDoc({q,t,S,P,calc}:{q:any;t:any;S:any;P:any[];calc:(l:any,dim:any)=>any}){
- const f=q.dim==="mm"?1:25.4;
+ const f=toMm[q.dim]||25.4,kg=q.dim==="kg";
  const items:It[]=[];const extras:any[]=[];
+ let cpAreaSqft=0,cpWtKg=0;
  q.lines.forEach((l:any)=>{
-  if(l.custom){if(l.name)extras.push({d:l.name,desc:"",qty:l.qty,u:l.uom||"nos",r:l.rate,a:l.qty*l.rate});return}
-  if(l.cp&&!(l.w>0&&l.h>0)){if(l.name){const c=calc(l,q.dim);extras.push({d:l.name,desc:l.desc||"",qty:l.qty||1,u:l.unit==="sqft"?"sq ft":l.unit==="rft"?"rft":"pcs",r:l.rate,a:c.amt})}return}
+  if(l.custom){if(l.name){extras.push({d:l.name,desc:"",qty:isUqc(l.uom)?fmtQty(l.uom,l.qty):l.qty,u:isUqc(l.uom)?unitLabel(l.uom):(l.uom||"nos"),r:l.rate,a:l.qty*l.rate});cpWtKg+=(l.qty||0)*kgFactor(l.uom)}return}
+  if(kg&&!l.cp){if(l.name&&(l.wt||0)>0){const c=calc(l,q.dim),qty=l.qty||1;extras.push({d:l.name,desc:[l.desc,l.loc].filter(Boolean).join(" · "),qty:Math.round((l.wt||0)*qty*100)/100,u:"kg",r:l.rateKg||0,a:c.amt,kgNote:qty>1?(l.wt||0)+" kg × "+qty+" pcs":""})}return}
+  // Custom products: own Rate-per unit governs. Legacy sqft with sizes keeps the window sheet;
+  // every other unit prints as a measured line (no fake area).
+  if(l.cp&&!(l.unit==="sqft"&&l.w>0&&l.h>0)){if(l.name){const c=calc(l,q.dim),kind=unitKind(l.unit),qty=l.qty||0;
+    if(kind==="area"){if(!(l.w>0&&l.h>0))return;cpAreaSqft+=c.bill*qty;
+      extras.push({d:l.name,desc:[l.desc,l.loc,fmtSize(l.w,l.h,kg?"in":q.dim),qty!==1?fmtQty(l.unit,c.measure)+" "+unitShort(l.unit)+" × "+qty:""].filter(Boolean).join(" · "),qty:fmtQty(l.unit,c.measure*qty),u:unitLabel(l.unit),r:l.rate,a:c.amt})}
+    else if(kind==="length"){if(!(l.w>0))return;
+      extras.push({d:l.name,desc:[l.desc,l.loc,l.h>0?fmtSize(l.w,l.h,kg?"in":q.dim):"",qty!==1?fmtQty(l.unit,c.measure)+" "+unitShort(l.unit)+" × "+qty:""].filter(Boolean).join(" · "),qty:fmtQty(l.unit,c.measure*qty),u:unitLabel(l.unit),r:l.rate,a:c.amt})}
+    else{cpWtKg+=kind==="measure"?qty*kgFactor(l.unit):0;
+      extras.push({d:l.name,desc:[l.desc,l.loc,l.w>0&&l.h>0?fmtSize(l.w,l.h,kg?"in":q.dim):""].filter(Boolean).join(" · "),qty:isUqc(l.unit)?fmtQty(l.unit,qty):qty,u:unitLabel(l.unit),r:l.rate,a:c.amt})}}return}
   if(!l.pid||!(l.w>0&&l.h>0))return;
   const p=P.find((x:any)=>x.id===l.pid)||{},c=calc(l,q.dim),qty=l.qty||1,area=c.bill,unit=c.amt/qty;
   const lay=(l.lay as Lay)||defLay(l.name),glass=l.gl||(p.glass&&p.glass!=="-"?p.glass:"")||"";
-  items.push({img:l.img||"",pc:!!l.pw||l.unit==="pc",rt:c.win,desc:l.desc||"",code:items.length+1,name:l.name,sys:l.sys||p.series||"",glass,loc:l.loc||"",W:Math.round(l.w*f),H:Math.round(l.h*f),qty,area,unit,psf:area?unit/area:0,val:c.amt,
+  items.push({img:l.img||"",pc:!!l.pw||l.unit==="pc",rt:c.win,desc:l.desc||"",code:items.length+1,name:l.name,sys:l.sys||p.series||"",glass,loc:l.loc||"",W:Math.round(l.w*f),H:Math.round(l.h*f),sizeStr:q.dim==="ft"?"W = "+fmtFt(l.w)+"; H = "+fmtFt(l.h):"W = "+f2(Math.round(l.w*f))+"; H = "+f2(Math.round(l.h*f)),qty,area,unit,psf:area?unit/area:0,val:c.amt,
    prof:TL(p.prof),acc:TL(p.acc),rem:l.rem||"",
    spec:{lay,W:Math.round(l.w*f),H:Math.round(l.h*f),panels:2,mesh:lay==="slider"?(l.mesh??defMesh(l.name)):false,bf:l.bf||0,hinge:l.hinge==="R"?"R":"L",toughened:/tough/i.test(glass)}});
  });
- const comps=items.reduce((s,x)=>s+x.qty,0),area=items.reduce((s,x)=>s+x.area*x.qty,0);
+ const comps=items.reduce((s,x)=>s+x.qty,0),area=items.reduce((s,x)=>s+x.area*x.qty,0)+cpAreaSqft,totWt=extras.filter((e:any)=>e.u==="kg").reduce((s:number,e:any)=>s+e.qty,0)+cpWtKg;
  const sys=new Map<string,number>();items.forEach(x=>sys.set(x.sys||"-",(sys.get(x.sys||"-")||0)+x.qty));
  const rate=q.gstRate??18;
  const terms=(q.terms??TL(S.terms)).filter((x:string)=>x.trim());
@@ -56,7 +68,7 @@ export default function QuotationDoc({q,t,S,P,calc}:{q:any;t:any;S:any;P:any[];c
  const Foot=({n}:{n:number})=><div className="ft"><div className="pn">{n} of {N}</div>{S.footImg?<img alt="" src={S.footImg}/>:<div className="ftt">{S.phone} · GSTIN : {S.gstin} · {S.email}</div>}</div>;
 
  const Block=({x}:{x:It})=><table className="bk"><colgroup><col style={{width:"11%"}}/><col style={{width:"29%"}}/><col style={{width:"15%"}}/><col style={{width:"45%"}}/></colgroup><tbody>
-  <tr><td className="lb">Code :</td><td>{x.code}</td><td className="lb">Size :</td><td>W = {f2(x.W)}; H = {f2(x.H)}</td></tr>
+  <tr><td className="lb">Code :</td><td>{x.code}</td><td className="lb">Size :</td><td>{x.sizeStr}</td></tr>
   <tr><td className="lb">Name :</td><td>{x.name}</td><td className="lb">Profile System :</td><td>{x.sys}</td></tr>
   <tr><td className="lb">Location :</td><td>{x.loc}</td><td className="lb">Glass :</td><td>{x.glass}</td></tr>
   <tr><td colSpan={2} className="dr">{x.img?<img src={x.img} alt="" style={{maxWidth:"100%",maxHeight:"62mm",objectFit:"contain"}}/>:<><WinDraw spec={x.spec} id={"q"+x.code} strip max={330}/><div className="vf">View From Inside</div></>}<div className="rfo">This image is for reference purpose only.</div></td>
@@ -73,17 +85,18 @@ export default function QuotationDoc({q,t,S,P,calc}:{q:any;t:any;S:any;P:any[];c
   {x.desc&&<tr><td colSpan={4}><b>Description :</b> {x.desc}</td></tr>}<tr><td colSpan={4}><b>Remarks :</b> {x.rem}</td></tr></tbody></table>;
 
  const Totals=()=><>
-  {extras.length>0&&<table className="tt"><colgroup><col style={{width:"46%"}}/><col style={{width:"8%"}}/><col style={{width:"9%"}}/><col style={{width:"16%"}}/><col style={{width:"21%"}}/></colgroup><tbody><tr><td className="hdr" colSpan={5}>Additional items</td></tr>{extras.map((e,i)=><tr key={i}><td>{e.d}{e.desc&&<div style={{fontSize:"7.8pt",color:"#444"}}>{e.desc}</div>}</td><td className="rr">{e.qty}</td><td>{e.u}</td><td className="rr">{f2(e.r)}</td><td className="rr">{f2(e.a)} INR</td></tr>)}</tbody></table>}
+  {extras.length>0&&<table className="tt"><colgroup><col style={{width:"42%"}}/><col style={{width:"8%"}}/><col style={{width:"13%"}}/><col style={{width:"16%"}}/><col style={{width:"21%"}}/></colgroup><tbody><tr><td className="hdr" colSpan={5}>{kg&&extras.every((e:any)=>e.u==="kg")?"Items (by weight)":"Additional items"}</td></tr>{extras.map((e,i)=><tr key={i}><td>{e.d}{e.kgNote&&<div style={{fontSize:"7.8pt",color:"#444"}}>{e.kgNote}</div>}{e.desc&&<div style={{fontSize:"7.8pt",color:"#444"}}>{e.desc}</div>}</td><td className="rr">{e.qty}</td><td>{e.u}</td><td className="rr">{f2(e.r)}</td><td className="rr">{f2(e.a)} INR</td></tr>)}</tbody></table>}
   <table className="tt"><tbody><tr><td className="hdr" colSpan={2}>Quote Total</td></tr>
    {comps>0&&<tr><td><b>No. of Components</b></td><td className="rr"><b>{comps} Pcs</b></td></tr>}
    {area>0&&<tr><td><b>Total Area</b></td><td className="rr"><b>{f2(area)} Sq.Ft.</b></td></tr>}
+   {totWt>0&&<tr><td><b>Total Weight</b></td><td className="rr"><b>{f2(totWt)} kg</b></td></tr>}
    <tr><td><b>Basic Value</b></td><td className="rr"><b>{f2(t.sub)}</b> INR</td></tr>
    {q.disc>0&&<tr><td>Less : discount ({q.disc}%)</td><td className="rr">− {f2(t.d)} INR</td></tr>}
    <tr><td><b>Sub Total</b></td><td className="rr"><b>{f2(t.taxable)}</b> INR</td></tr>
    <tr><td><b>Total Project Cost</b></td><td className="rr"><b>{f2(t.taxable)}</b> INR</td></tr>
    {q.gst&&<tr><td>Gst @{rate}%</td><td className="rr">{f2(t.gst)} INR</td></tr>}
    <tr><td><b>Grand Total</b></td><td className="rr"><b>{f2(t.total)}</b> INR</td></tr>
-   {area>0&&(q.gst?<><tr><td>Average Price per Sq.Ft. without GST</td><td className="rr">{f2(area?t.taxable/area:0)} INR</td></tr><tr><td>Average Price per Sq.Ft.</td><td className="rr">{f2(area?t.total/area:0)} INR</td></tr></>
+   {area>0&&!extras.length&&(q.gst?<><tr><td>Average Price per Sq.Ft. without GST</td><td className="rr">{f2(area?t.taxable/area:0)} INR</td></tr><tr><td>Average Price per Sq.Ft.</td><td className="rr">{f2(area?t.total/area:0)} INR</td></tr></>
     :<tr><td>Average Price per Sq.Ft.</td><td className="rr">{f2(area?t.total/area:0)} INR</td></tr>)}</tbody></table>
   {sysRows.length>0&&<table className="tt sy"><tbody><tr><td className="hdr">System Name</td><td className="hdr">Quantity</td></tr>{sysRows.map(([n,c],i)=><tr key={i}><td>{n}</td><td className="rr">{c}</td></tr>)}</tbody></table>}</>;
 

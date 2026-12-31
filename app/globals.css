@@ -392,3 +392,5 @@ label{font:500 12.5px 'IBM Plex Sans';letter-spacing:.1px;text-transform:none;co
 .side .sgl{font:600 10.5px "IBM Plex Sans";letter-spacing:.16em;text-transform:uppercase;color:#6f858f;padding:14px 12px 4px}
 @media(min-width:701px){.side button{padding-top:5px;padding-bottom:5px}.side button .i{width:22px;height:22px}.side .sgl{padding:10px 12px 3px}.side .brand{margin-bottom:0;padding-top:6px;padding-bottom:8px}}
 @media(max-width:700px){.side .sgl{display:none}}
+
+.segdim{max-width:100%}.segdim button{white-space:nowrap}@media(max-width:700px){.segdim{display:flex;width:100%}.segdim button{flex:1;padding:7px 4px;font-size:12px}}
